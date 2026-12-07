@@ -4,6 +4,9 @@ import { usePlatformState } from "../composables/usePlatformState";
 
 const { assistantOpen, logout } = usePlatformState();
 
+defineProps({ sidebarHidden: Boolean });
+const emit = defineEmits(["toggle-sidebar"]);
+
 const now = ref(new Date());
 const logoutConfirmOpen = ref(false);
 let timerId = null;
@@ -50,6 +53,8 @@ function confirmLogout() {
 
 <template>
   <header class="status-bar status-bar-compact">
+    <button v-if="sidebarHidden" id="expand-sidebar" type="button" class="sidebar-toggle" aria-controls="platform-sidebar"
+      aria-expanded="false" aria-label="展开导航" @click="emit('toggle-sidebar')"></button>
     <div class="titlebar-ribbon">
       <div class="titlebar-ribbon-text">
         <span class="titlebar-ribbon-kicker">智能流程辅助管理</span>

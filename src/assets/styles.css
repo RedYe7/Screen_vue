@@ -8345,3 +8345,36 @@ tbody td:first-child {
     white-space: normal;
   }
 }
+
+.app-shell.sidebar-hidden .shell-main { margin-left: 0; width: 100%; max-width: 100%; }
+.status-bar.status-bar-compact { display: flex; align-items: center; flex-wrap: wrap; height: auto; gap: 12px; }
+.sidebar .sidebar-brand { position: relative; padding-right: 48px; }
+.sidebar-toggle {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #9ac4ed;
+  cursor: pointer;
+}
+.sidebar-toggle::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.sidebar-brand .sidebar-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+.sidebar-brand .sidebar-toggle::before { transform: rotate(-135deg); }
+.sidebar-toggle:hover, .sidebar-toggle:focus-visible { background: #203958; color: white; }
+.sidebar-toggle:focus-visible { outline: 2px solid #7fcaff; }
+.status-bar .titlebar-meta { margin-left: auto; }
+.status-bar .titlebar-ribbon { flex: 1 1 220px; }

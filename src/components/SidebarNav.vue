@@ -1,4 +1,5 @@
 <script setup>
+const emit = defineEmits(["toggle-sidebar"]);
 const items = [
   { label: "首页总览", sub: "Overview", to: "/", icon: "overview" },
   { label: "流程自主规划", sub: "Plan", to: "/planning", icon: "plan" },
@@ -12,6 +13,8 @@ const items = [
 <template>
   <aside class="sidebar">
     <div class="sidebar-brand">
+      <button id="collapse-sidebar" type="button" class="sidebar-toggle" aria-controls="platform-sidebar"
+        aria-expanded="true" aria-label="收起导航" @click="emit('toggle-sidebar')"></button>
       <small class="sidebar-brand-kicker">智能流程辅助管理平台</small>
       <strong class="sidebar-brand-title">智能流程辅助管理</strong>
       <div class="sidebar-brand-subtitle">配置项设计界面</div>
