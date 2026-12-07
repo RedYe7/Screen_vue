@@ -12,12 +12,24 @@ import QueryView from "../views/QueryView.vue";
 import RulesView from "../views/RulesView.vue";
 import { usePlatformState } from "../composables/usePlatformState";
 
+import TaskSectionView from "../views/TaskSectionView.vue";
+import { planningTasks, workflowCards } from "../data/planningTasks";
+
+function resolveSection(to) {
+  if (!planningTasks.value.some(task => task.id === to.params.taskId)) return { name: "planning" };
+  const card = workflowCards.find(item => item.id === to.params.flowId);
+  if (!card) return { name: "planning", query: { task: to.params.taskId } };
+  if (to.params.taskId === "existing") return { path: card.to, query: { task: "existing" } };
+}
+
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: "/login", name: "login", component: LoginView, meta: { public: true, hideChrome: true } },
-    { path: "/", name: "home", component: HomeView },
+    { path: "/", redirect: "/monitoring" },
+    { path: "/overview", name: "home", component: HomeView },
     { path: "/planning", name: "planning", component: PlanningHubView },
+    { path: "/planning/tasks/:taskId/:flowId", name: "task-section", component: TaskSectionView, props: true },
     { path: "/planning/fuel", name: "fuel-planning", component: FuelPlanningView },
     { path: "/planning/mission", name: "mission-planning", component: GenericPlanningCalendarView, props: { flowId: "mission" } },
     { path: "/planning/launch", name: "launch-planning", component: LaunchDayPlanningView },
@@ -41,6 +53,9 @@ router.beforeEach((to) => {
   if (!currentUser.value) {
     return { name: "login" };
   }
+  if (to.name === "task-section") return resolveSection(to) || true;
+  const legacyCard = workflowCards.find(card => card.to === to.path);
+  if (legacyCard && to.query.task !== "existing") return { name: "planning", query: { flow: legacyCard.id } };
   return true;
 });
 

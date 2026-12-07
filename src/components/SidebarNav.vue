@@ -1,7 +1,7 @@
 <script setup>
 const emit = defineEmits(["toggle-sidebar"]);
 const items = [
-  { label: "首页总览", sub: "Overview", to: "/", icon: "overview" },
+  { label: "首页总览", sub: "Overview", to: "/overview", icon: "overview" },
   { label: "流程自主规划", sub: "Plan", to: "/planning", icon: "plan" },
   { label: "日程规划", sub: "Schedule", to: "/monitoring", icon: "monitor" },
   { label: "流程智能评估", sub: "Assess", to: "/evaluation", icon: "assess" },

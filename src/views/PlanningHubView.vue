@@ -1,9 +1,40 @@
-<script setup>
-import { computed, reactive } from "vue";
-import { useRouter } from "vue-router";
+﻿<script setup>
+import { computed, reactive, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { usePlatformState } from "../composables/usePlatformState";
 
+import { planningTasks, addPlanningTask, workflowCards } from "../data/planningTasks";
+
 const router = useRouter();
+const route = useRoute();
+const creatingTask = ref(false);
+const taskCode = ref("");
+const taskName = ref("");
+const taskError = ref("");
+const expandedTask = computed(() => route.query.task || "");
+const requestedFlow = computed(() => workflowCards.find(card => card.id === route.query.flow));
+
+function selectTask(task) {
+  if (requestedFlow.value) return openFlow(task, requestedFlow.value);
+  router.replace({ name: "planning", query: expandedTask.value === task.id ? {} : { task: task.id } });
+}
+
+function openFlow(task, card) {
+  router.push({ name: "task-section", params: { taskId: task.id, flowId: card.id } });
+}
+
+function createTask() {
+  try {
+    const task = addPlanningTask(taskCode.value, taskName.value);
+    creatingTask.value = false;
+    taskCode.value = "";
+    taskName.value = "";
+    taskError.value = "";
+    selectTask(task);
+  } catch (error) {
+    taskError.value = error.message;
+  }
+}
 const { currentUser, fuelPlanningToday, globalKeyNodes, saveGlobalKeyNode, removeGlobalKeyNode, showToast } = usePlatformState();
 
 const TODAY_ISO = fuelPlanningToday || "2026-04-18";
@@ -38,45 +69,6 @@ const keyNodeManager = reactive({
   allGases: true,
   gasTypes: []
 });
-
-const workflowCards = [
-  {
-    id: "fuel",
-    title: "特燃特气筹措工作规划",
-    desc: "支持系统工程师进行任务信息填写、数据测算、报文下发，以及指挥人员按气体生成专项日历计划。",
-    to: "/planning/fuel"
-  },
-  {
-    id: "mission",
-    title: "任务工作流程规划",
-    desc: "围绕系统准备、例行试验、测试工作和加注供气保障开展任务流程规划。",
-    to: "/planning/mission"
-  },
-  {
-    id: "launch",
-    title: "发射日工作规划",
-    desc: "围绕发射日定岗安排、关键节点、供气保障策略和应急计划进行规划。",
-    to: "/planning/launch"
-  },
-  {
-    id: "repair",
-    title: "装备维修流程规划",
-    desc: "围绕维修改造方案、质量确认点和保障条件完成维修计划编排。",
-    to: "/planning/repair"
-  },
-  {
-    id: "maintenance",
-    title: "日常维护流程规划",
-    desc: "支持日维护、周维护、月维护、标校计划和预防性检修计划生成。",
-    to: "/planning/maintenance"
-  },
-  {
-    id: "custom",
-    title: "自定义工作流程规划",
-    desc: "从工作项目库、人员库和规则库中自由选取内容，拖拽生成自定义流程。",
-    to: "/planning/custom"
-  }
-];
 
 const globalBlockedNodeCount = computed(() => globalKeyNodes.value.filter((item) => item.blockScheduling).length);
 
@@ -256,9 +248,51 @@ function describeNodeScope(node) {
     <div class="topbar">
       <div>
         <h1>流程自主规划</h1>
-        <div class="muted">先进入流程自主规划总入口，再按专项类型进入具体流程安排界面。系统工程师可先进入特燃特气筹措工作规划。</div>
+        <div class="muted">选择任务，展开专项入口。</div>
       </div>
     </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>任务列表</h2>
+        <button class="button" type="button" :aria-expanded="creatingTask" @click="creatingTask = !creatingTask; taskError = ''">{{ creatingTask ? "取消新增" : "新增任务" }}</button>
+      </div>
+      <p v-if="requestedFlow">请选择要进入「{{ requestedFlow.title }}」的任务。</p>
+      <form v-if="creatingTask" class="task-entry-form" @submit.prevent="createTask">
+        <label class="field">任务编号<input v-model.trim="taskCode" required></label>
+        <label class="field">任务名称<input v-model.trim="taskName" required></label>
+        <button class="button" type="submit">保存任务</button>
+        <span v-if="taskError" role="alert">{{ taskError }}</span>
+      </form>
+      <table class="task-table" aria-label="任务列表">
+        <colgroup><col class="code-column"><col><col class="action-column"></colgroup>
+        <thead>
+          <tr><th scope="col">任务编号</th><th scope="col">任务名称</th><th scope="col">操作</th></tr>
+        </thead>
+        <tbody v-for="task in planningTasks" :key="task.id">
+          <tr class="task-summary" @click="selectTask(task)">
+            <td>{{ task.code }}</td>
+            <th scope="row">{{ task.name }}</th>
+            <td>
+              <button type="button" class="ghost small" :aria-expanded="requestedFlow ? undefined : expandedTask === task.id"
+                @click.stop="selectTask(task)">
+                {{ requestedFlow ? "进入专项" : expandedTask === task.id ? "收起" : "展开" }}
+              </button>
+            </td>
+          </tr>
+          <tr v-if="expandedTask === task.id">
+            <td colspan="3">
+              <div class="workflow-selector">
+                <button v-for="card in workflowCards" :key="card.id" type="button" class="workflow-link-card" @click="openFlow(task, card)">
+                  <strong>{{ card.title }}</strong>
+                  <span>{{ task.id === "existing" ? "进入专项流程" : "查看专项记录" }}</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
 
     <section class="panel global-key-node-entry">
       <div class="panel-head">
@@ -281,23 +315,6 @@ function describeNodeScope(node) {
           <span>同步范围</span>
           <strong>全部自主规划日历</strong>
         </div>
-      </div>
-    </section>
-
-    <section class="panel">
-      <h3>流程自主规划总入口</h3>
-      <div class="workflow-selector">
-        <button
-          v-for="item in workflowCards"
-          :key="item.id"
-          class="workflow-link-card"
-          type="button"
-          @click="router.push(item.to)"
-        >
-          <strong>{{ item.title }}</strong>
-          <p>{{ item.desc }}</p>
-          <span>进入专项流程</span>
-        </button>
       </div>
     </section>
 
@@ -442,3 +459,26 @@ function describeNodeScope(node) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.task-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.task-table .code-column { width: 26%; }
+.task-table .action-column { width: 6rem; }
+.task-table th, .task-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.task-table thead th { background: #192b48; color: #bed5f1; }
+.task-table .task-summary { cursor: pointer; }
+.task-table .task-summary:hover { background: #192b48; }
+.task-table .task-summary th { font-weight: 600; }
+.task-table thead th:last-child, .task-summary td:last-child { text-align: right; }
+</style>

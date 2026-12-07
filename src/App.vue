@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from "vue";
 import { useRoute } from "vue-router";
+import { workflowCards } from "./data/planningTasks";
 import SidebarNav from "./components/SidebarNav.vue";
 import TopStatusBar from "./components/TopStatusBar.vue";
 import AssistantPanel from "./components/AssistantPanel.vue";
@@ -28,7 +29,11 @@ const hideChrome = computed(() => Boolean(route.meta.hideChrome));
     <div class="shell-main">
       <TopStatusBar :sidebar-hidden="sidebarHidden" @toggle-sidebar="toggleSidebar" />
       <main class="page view-host">
-        <RouterView />
+        <div v-if="route.path.startsWith('/planning/') && route.query.task === 'existing'" class="panel-head">
+          <strong>已有任务 · {{ workflowCards.find(card => card.to === route.path)?.title }}</strong>
+          <RouterLink :to="{ name: 'planning', query: { task: 'existing' } }">返回任务列表</RouterLink>
+        </div>
+        <RouterView :key="route.path" />
       </main>
     </div>
     <AssistantPanel />
