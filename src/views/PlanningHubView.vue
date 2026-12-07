@@ -264,7 +264,7 @@ function describeNodeScope(node) {
         <button class="button" type="submit">保存任务</button>
         <span v-if="taskError" role="alert">{{ taskError }}</span>
       </form>
-      <table class="task-table" aria-label="任务列表">
+      <table v-table-layout class="task-table" aria-label="任务列表">
         <colgroup><col class="code-column"><col><col class="action-column"></colgroup>
         <thead>
           <tr><th scope="col">任务编号</th><th scope="col">任务名称</th><th scope="col">操作</th></tr>

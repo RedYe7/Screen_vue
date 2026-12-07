@@ -7,5 +7,5 @@ const visible = computed(() => Boolean(toastMessage.value));
 </script>
 
 <template>
-  <div class="toast" :class="{ show: visible }">{{ toastMessage }}</div>
+  <div role="status" aria-live="polite" class="toast" :class="{ show: visible }">{{ toastMessage }}</div>
 </template>

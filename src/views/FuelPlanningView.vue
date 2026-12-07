@@ -2841,7 +2841,7 @@ function openGanttWorkDetail(work) {
             <span class="chip">{{ packet.status === "dispatched" ? "已下发" : packet.status === "measured" ? "已测算" : "待测算" }}</span>
           </div>
 
-          <table v-if="packet.reportRows.length" class="fuel-report-table">
+          <table v-table-layout v-if="packet.reportRows.length" class="fuel-report-table">
             <thead>
               <tr>
                 <th>气体类型</th>
@@ -2959,7 +2959,7 @@ function openGanttWorkDetail(work) {
             <div class="summary-line"><span>任务结束时间</span><strong>{{ formatDisplayDate(taskInfo.endDate) }}</strong></div>
           </div>
 
-          <table class="fuel-report-table">
+          <table v-table-layout class="fuel-report-table">
             <thead>
               <tr>
                 <th>气体类型</th>

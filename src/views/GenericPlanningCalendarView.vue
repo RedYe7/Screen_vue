@@ -2429,7 +2429,7 @@ onBeforeUnmount(() => {
           </div>
           <span class="chip active">{{ repairRequests.length }} 条需求</span>
         </div>
-        <table class="fuel-report-table">
+        <table v-table-layout class="fuel-report-table">
           <thead>
             <tr>
               <th>装备</th>

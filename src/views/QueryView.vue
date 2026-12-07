@@ -198,20 +198,20 @@ function closeHistoryDetail() {
           <div class="history-result-meta"><strong>检索结果</strong><span>共找到 {{ filteredResults.length }} 条</span></div>
         </div>
         <div class="history-result-table">
-          <div class="history-result-head">
-            <span>类型</span><span>题名</span><span>人员 / 责任人</span><span>来源</span><span>时间</span><span>任务代号</span><span>操作</span>
-          </div>
-          <div v-if="filteredResults.length" class="history-result-body">
-            <div v-for="item in filteredResults" :key="item.id" class="history-result-row">
-              <div class="history-cell type"><span class="chip" :class="{ active: item.typeKey === 'calendar' }">{{ item.typeLabel }}</span></div>
-              <div class="history-cell title"><strong>{{ item.title }}</strong><small>{{ item.system }} · {{ item.status }} · 风险 {{ item.risk || "低" }}</small></div>
-              <div class="history-cell">{{ item.personnelText || item.owner }}</div>
-              <div class="history-cell">{{ item.sourceLabel }}</div>
-              <div class="history-cell">{{ item.timeText }}</div>
-              <div class="history-cell">{{ item.taskCode }}</div>
-              <div class="history-cell action"><button class="ghost small" type="button" @click="openHistoryDetail(item)">查看</button></div>
-            </div>
-          </div>
+          <table v-if="filteredResults.length" v-table-layout aria-label="历史检索结果">
+            <thead><tr><th scope="col">类型</th><th scope="col">题名</th><th scope="col">人员 / 责任人</th><th scope="col">来源</th><th scope="col">时间</th><th scope="col">任务代号</th><th scope="col">操作</th></tr></thead>
+            <tbody>
+              <tr v-for="item in filteredResults" :key="item.id">
+                <td class="history-cell type"><span class="chip" :class="{ active: item.typeKey === 'calendar' }">{{ item.typeLabel }}</span></td>
+                <td class="history-cell title"><strong>{{ item.title }}</strong><small>{{ item.system }} · {{ item.status }} · 风险 {{ item.risk || "低" }}</small></td>
+                <td class="history-cell">{{ item.personnelText || item.owner }}</td>
+                <td class="history-cell">{{ item.sourceLabel }}</td>
+                <td class="history-cell">{{ item.timeText }}</td>
+                <td class="history-cell">{{ item.taskCode }}</td>
+                <td class="history-cell action"><button class="ghost small" type="button" @click="openHistoryDetail(item)">查看</button></td>
+              </tr>
+            </tbody>
+          </table>
           <div v-else class="history-empty-state">
             <strong>未检索到结果</strong>
             <p>请调整关键词、历史类型或筛选条件后重新检索。</p>

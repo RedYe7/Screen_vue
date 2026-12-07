@@ -1,0 +1,373 @@
+/* UI 设计规范 V1.2 · 共用视觉变量 */
+:root {
+  --ui-brand-cyan: #00d8ff;
+  --ui-primary: #2e8eff;
+  --ui-link: #24a8ff;
+  --ui-success: #00f5c4;
+  --ui-info: #2ea7ff;
+  --ui-alert-minor: #f5c451;
+  --ui-alert-major: #ff9f1a;
+  --ui-danger: #ff4057;
+  --ui-offline: #617b9c;
+
+  --ui-bg-page: #06142b;
+  --ui-bg-header: #071a35;
+  --ui-bg-panel: #0d213e;
+  --ui-bg-card: #123258;
+  --ui-bg-elevated: #102a4b;
+  --ui-bg-table-head: #1a477e;
+
+  --ui-text-primary: #eaf2ff;
+  --ui-text-regular: #cedaf0;
+  --ui-text-secondary: #89a3c4;
+  --ui-text-tertiary: #5f7899;
+  --ui-text-disabled: #48617f;
+  --ui-border: #1b4e7f;
+  --ui-border-strong: #2b6a9b;
+  --ui-border-focus: #2aa9ff;
+  --ui-divider: #173a61;
+  --ui-checkbox-size: 14px;
+  --ui-checkbox-border: #3da5f0;
+  --ui-checkbox-checked-bg: rgba(0, 0, 0, .65);
+  --ui-checkbox-indeterminate-bg: rgba(61, 165, 240, .50);
+  --ui-checkbox-disabled-border: #4e5158;
+  --ui-checkbox-disabled-bg: rgba(173, 174, 177, .22);
+  --ui-checkbox-mark: #ffffff;
+  --ui-checkbox-label-gap: 10px;
+  --ui-table-detail-bg: #161e3e;
+  --ui-table-detail-border: #1c3b78;
+  --ui-table-detail-open-row: #163a66;
+  --ui-table-detail-title: #35a9ff;
+  --ui-scrollbar-size: 8px;
+  --ui-scrollbar-track: #0a1c37;
+  --ui-scrollbar-thumb: #2b5678;
+  --ui-scrollbar-thumb-hover: #37709b;
+  --ui-scrollbar-thumb-active: #4385b5;
+  --ui-scrollbar-thumb-border: 2px;
+  --ui-scrollbar-thumb-min-length: 32px;
+
+  --ui-header-height: 64px;
+  --ui-header-logo-width: 36px;
+  --ui-header-logo-height: 44px;
+  --ui-header-title-size: 30px;
+  --ui-header-title-line-height: 40px;
+  --ui-header-title-gap: 3px;
+  --ui-header-title-gradient-top: #f3fbff;
+  --ui-header-title-gradient-middle: #d7f1ff;
+  --ui-header-title-gradient-bottom: #7bcaf1;
+  --ui-header-title-shadow: rgba(0, 0, 0, .33);
+  --ui-header-action-gap: 16px;
+  --ui-header-clock-message-gap: 8px;
+  --ui-header-clock-width: 100px;
+  --ui-header-clock-height: 56px;
+  --ui-header-time-size: 20px;
+  --ui-header-time-line-height: 24px;
+  --ui-header-time-color: #39aef5;
+  --ui-header-date-size: 14px;
+  --ui-header-date-line-height: 18px;
+  --ui-header-date-color: #91a9c8;
+  --ui-sidebar-width: 240px;
+  --ui-sidebar-compact-width: 64px;
+  --ui-sidebar-bg: #142749d1;
+  --ui-sidebar-padding-x: 10px;
+  --ui-sidebar-padding-y: 16px;
+  --ui-menu-gap: 4px;
+  --ui-menu-item-height: 42px;
+  --ui-menu-icon-size: 19px;
+  --ui-menu-text: #cedaf0;
+  --ui-menu-icon: #f3f8ff;
+  --ui-menu-interactive-text: #ffffff;
+  --ui-menu-interactive-bg: #173568;
+  --ui-menu-interactive-border: #2e78e6;
+  --ui-submenu-item-height: 40px;
+  --ui-submenu-bg: rgba(2, 13, 32, .34);
+  --ui-submenu-text: #cedaf0;
+  --ui-submenu-dot: #dce8fa;
+  --ui-submenu-active-bg: #203f75;
+  --ui-submenu-active: #00f5c4;
+  --ui-submenu-dot-size: 8px;
+  --ui-sidebar-light-bg: #ffffff;
+  --ui-sidebar-light-border: #dde5ef;
+  --ui-menu-light-text: #505761;
+  --ui-menu-light-hover-text: #1264d8;
+  --ui-menu-light-hover-bg: #eef3fb;
+  --ui-menu-light-active-bg: #e7edf7;
+  --ui-submenu-light-bg: #fafbfd;
+  --ui-submenu-light-dot: #8e99a7;
+  --ui-content-frame-bg: #142749d1;
+  --ui-content-frame-margin: 24px;
+  --ui-content-frame-padding: 20px;
+  --ui-content-frame-padding-top: 0;
+  --ui-page-title-height: 62px;
+  --ui-page-title-color: #0be5ff;
+  --ui-page-title-size: 18px;
+  --ui-page-title-line-height: 26px;
+  --ui-page-title-icon-size: 20px;
+  --ui-page-title-gap: 10px;
+  --ui-page-title-divider: #0c3d80;
+  --ui-page-title-divider-height: 1px;
+  --ui-page-title-accent: #3990f1;
+  --ui-page-title-accent-width: 20px;
+  --ui-page-title-accent-height: 2px;
+  --ui-page-title-content-gap: 10px;
+  --ui-dialog-mask: rgba(0, 7, 18, .78);
+  --ui-dialog-width: 420px;
+  --ui-dialog-bg: #0a213d;
+  --ui-dialog-border: #245f96;
+  --ui-dialog-header-height: 46px;
+  --ui-dialog-header-bg: rgba(18, 61, 106, .5);
+  --ui-dialog-header-border: #20659e;
+  --ui-dialog-body-min-height: 100px;
+  --ui-dialog-button-width: 104px;
+  --ui-dialog-button-height: 38px;
+  --ui-drawer-width-default: 375px;
+  --ui-drawer-width-min: 320px;
+  --ui-drawer-width-max: 820px;
+  --ui-drawer-width-container-max: 88cqw;
+  --ui-drawer-breakpoint-full: 425px;
+  --ui-drawer-width-full: 100cqw;
+  --ui-drawer-bg: #0a213de6;
+  --ui-drawer-body-bg: transparent;
+  --ui-drawer-body-padding: 14px;
+  --ui-drawer-section-bg: rgba(20, 50, 94, .70);
+  --ui-drawer-section-gap: 16px;
+  --ui-drawer-section-radius: 0;
+  --ui-drawer-border: #245f96;
+  --ui-drawer-shadow: -14px 0 28px rgba(0, 0, 0, .48);
+  --ui-drawer-header-height: 48px;
+  --ui-drawer-header-bg: rgba(12, 42, 74, .96);
+  --ui-drawer-header-image-height: 42px;
+  --ui-drawer-title-size: 18px;
+  --ui-drawer-title-line-height: 26px;
+  --ui-drawer-title-icon-size: 18px;
+  --ui-drawer-title-gap: 10px;
+  --ui-drawer-tab-divider: #23669e;
+  --ui-drawer-tab-regular: #cbd8eb;
+  --ui-drawer-tab-active: #43fab3;
+  --ui-drawer-tab-indicator-height: 2px;
+  --ui-module-gap: 20px;
+  --ui-control-height: 40px;
+  --ui-button-height: 36px;
+  --ui-radius-control: 2px;
+  --ui-radius-popup: 4px;
+}
+/* 页面共用外壳。固定标题栏之外的工作区按浏览器实际宽度排版。 */
+:root {
+  color-scheme: dark;
+  --bg: var(--ui-bg-page);
+  --panel: var(--ui-bg-panel);
+  --panel-strong: var(--ui-bg-card);
+  --panel-soft: var(--ui-content-frame-bg);
+  --line: var(--ui-border);
+  --text: var(--ui-text-regular);
+  --muted: var(--ui-text-secondary);
+  --accent: var(--ui-brand-cyan);
+  --accent-3: var(--ui-primary);
+  --danger: var(--ui-danger);
+  --success: var(--ui-success);
+  --warning: var(--ui-alert-minor);
+  --radius: 2px;
+  --shadow: none;
+}
+html, body { font: 14px/1.57 "Microsoft YaHei", sans-serif; background: var(--ui-bg-page); color: var(--text); }
+body::before { display: none; }
+#app { width: 100%; min-width: 0; }
+.platform-header {
+  position: sticky; top: 0; z-index: 24; height: 64px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 0 20px; background: var(--ui-bg-header) url("./ui-spec/header-image.png") center / cover no-repeat;
+}
+.platform-brand, .platform-actions, .platform-user { display: flex; align-items: center; }
+.platform-brand { gap: 12px; }
+.platform-brand img { object-fit: contain; }
+.platform-brand strong { display: inline-flex; gap: 3px; white-space: nowrap; font: 700 30px/40px "Microsoft YaHei", sans-serif; }
+.platform-brand strong span { color: transparent; background: linear-gradient(#f3fbff, #d7f1ff 42%, #7bcaf1); background-clip: text; filter: drop-shadow(0 1px 2px #0005); }
+.platform-actions { gap: 16px; }
+.platform-clock { display: grid; align-content: center; width: 100px; height: 56px; font-variant-numeric: tabular-nums; }
+.platform-clock time { display: flex; justify-content: space-between; color: #39aef5; font-size: 20px; line-height: 24px; font-weight: 300; }
+.platform-clock time + time { font-size: 14px; line-height: 18px; color: #91a9c8; }
+.platform-user { gap: 8px; color: var(--ui-text-primary); }
+.platform-icon { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.platform-clock + .platform-icon { margin-left: -8px; }
+.platform-icon:hover { background: var(--ui-menu-interactive-bg); }
+#app :focus-visible { outline: 2px solid var(--ui-border-focus); outline-offset: 2px; }
+.app-shell, .login-shell { background: var(--ui-bg-page) url("./ui-spec/Background-image.png") center / cover no-repeat; min-height: calc(100dvh - 64px); }
+.app-shell .sidebar { top: 64px; width: var(--ui-sidebar-width); height: calc(100dvh - 64px); padding: 16px 10px; background: var(--ui-sidebar-bg); border: 0; box-shadow: none; }
+.sidebar .sidebar-brand { padding: 12px 40px 12px 10px; margin: 0 0 12px; border: 0; border-bottom: 1px solid var(--ui-divider); border-radius: 0; background: transparent; }
+.sidebar-brand-title { color: var(--ui-text-primary); font-size: 16px; }
+.sidebar-brand-kicker,.sidebar-brand-subtitle { color: var(--muted); font-size: 12px; }
+.sidebar .sidebar-menu { padding: 0; gap: 4px; }
+.sidebar .nav-primary { display: flex; align-items: center; gap: 10px; min-height: 42px; height: 42px; padding: 0 12px; margin: 0; color: var(--ui-menu-text); background: transparent; border: 1px solid transparent; border-radius: 2px; }
+.sidebar .nav-primary:is(.active,:hover,:focus-visible) { color: white; border-color: var(--ui-menu-interactive-border); background: var(--ui-menu-interactive-bg); }
+.nav-copy { display: flex; align-items: baseline; gap: 6px; }
+.nav-copy strong { font-size: 14px; font-weight: 400; }
+.nav-copy small { font-size: 10px; color: var(--muted); }
+.sidebar .menu-icon { width: 19px; height: 19px; }
+.app-shell .shell-main { width: auto; max-width: none; margin-left: var(--ui-sidebar-width); min-height: calc(100dvh - 64px); padding: 16px 24px 24px; gap: 8px; min-width: 0; grid-template-columns: minmax(0,1fr); }
+.app-shell.sidebar-hidden .shell-main { margin-left: 0; width: auto; }
+.workspace-tools { display: flex; align-items: center; justify-content: space-between; }
+.workspace-tools > :last-child { margin-left: auto; }
+.app-shell .view-host { display: grid; min-width: 0; align-content: start; padding: 0 20px 20px; gap: 10px; background: var(--ui-content-frame-bg); }
+.view-host > *, .panel, .panel-head > div { min-width: 0; }
+#app .topbar { position: relative; min-height: 62px; margin: 0 0 10px; padding: 6px 0; border: 0; border-bottom: 1px solid #0c3d80; background: transparent; border-radius: 0; box-shadow: none; }
+#app .topbar::after { content:""; position: absolute; bottom: -1px; left: 0; width: 20px; height: 2px; background: #3990f1; }
+#app .view-host h1 { font: 600 18px/26px "Microsoft YaHei",sans-serif; color: var(--ui-page-title-color); margin: 0; letter-spacing: 0; }
+#app .topbar h1::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 10px; border: 2px solid currentColor; border-left-width: 5px; border-radius: 0; background: transparent; box-shadow: none; vertical-align: -2px; }
+#app :is(.panel,.hero,.metric,.history-library-panel,.history-query-hero,.history-result-panel,.history-filter-rail,.assessment-panel,.monitoring-subnav) {
+  background: var(--ui-bg-panel); border: 1px solid var(--ui-border); border-radius: 2px; box-shadow: none;
+}
+#app .view-host :is(h2,.panel-head h3,.section-head h3) { color: var(--ui-brand-cyan); font-size: 18px; line-height: 24px; font-weight: 600; }
+#app .view-host h3::before, #app .hero h2::before { display: none; }
+#app .view-host :is(.workflow-link-card,.module-card,.timeline-card,.resource-card,.search-result,.rule-card,.notice-card,.template-card,.history-filter-card,.history-overview-card,.assessment-focus-card,.summary-line,.monitor-flow-count-card,.calendar-compare-calendar-card,.plan-detail-work-card,.monitor-day-timeline-card,.smart-plan-card,.login-form-card) {
+  background: var(--ui-bg-card); border: 1px solid var(--ui-border); border-radius: 2px; box-shadow: none;
+}
+#app .workflow-link-card:hover { background: #163a66; border-color: var(--ui-border-focus); }
+#app .workflow-link-card strong { font-size: 16px; line-height: 24px; color: var(--ui-text-primary); }
+#app .muted, #app .field > span { color: var(--ui-text-secondary); }
+#app .monitoring-subtab, #app .gantt-toolbar, #app .monitor-gantt-toolbar, #app .calendar-filter-toolbar { border-color: var(--ui-border); border-radius: 2px; background: var(--ui-bg-panel); }
+#app .monitoring-subtab.active { background: #173568; border-color: var(--ui-primary); box-shadow: inset 0 2px var(--ui-primary); }
+#app :is(.gantt-planner,.monitor-gantt-planner,.gantt-date-cell,.monitor-gantt-axis-cell,.monitor-gantt-track-cell,.history-result-row) { border-color: var(--ui-divider); border-radius: 0; }
+#app :is(.gantt-date-axis,.monitor-gantt-axis,.history-result-head,.launch-day-header) { background: var(--ui-bg-table-head); color: var(--ui-text-primary); }
+#app :is(.chip,.badge,.status-pill,.approval-state,.tag,.assessment-pill) { border-radius: 999px; min-height: 24px; padding: 1px 8px; box-shadow: none; }
+#app :is(.chip,.badge,.tag).warning { color: var(--ui-alert-minor); border-color: currentColor; }
+#app :is(.chip,.badge,.tag).danger { color: var(--ui-danger); border-color: currentColor; }
+#app :is(.chip,.badge,.tag).success { color: var(--ui-success); border-color: currentColor; }
+#app .view-host a:not(.nav-primary) { color: var(--ui-link); }
+#app :is(.button,.ghost,.history-search-button,.history-filter-option,.tab,.history-tab) {
+  min-height: 36px; padding: 4px 16px; border: 1px solid #145da6; border-radius: 2px;
+  background: transparent; color: #3da5f0; font: 400 14px/20px "Microsoft YaHei",sans-serif; box-shadow: none;
+}
+#app :is(.button,.ghost).small { min-height: 32px; padding: 4px 12px; }
+#app :is(.button,.ghost,.tab,.history-tab,.history-search-button,.history-filter-option):hover:enabled { background: #145da6c9; color: white; }
+#app :is(.button,.ghost,.tab,.history-tab,.history-filter-option):is(.active,:active,[aria-pressed=true]) { background: #145da61a; color: white; border-color: #145da6; }
+#app button:is(.danger,.danger-ghost) { color: white; border-color: #d92b3d; background: #b92f42; }
+#app button:disabled { background: #adaeb138; border-color: #4e5158; color: #6b6f7d; cursor: not-allowed; }
+#app :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea) {
+  min-width: 0; min-height: 40px; border: 1px solid #145da6; border-radius: 2px; padding: 6px 12px;
+  background-color: transparent; color: white; box-shadow: none; font-family: inherit;
+}
+#app select, #app select option { font-size: 12px; }
+#app select option { background-color: #10213b; color: white; }
+#app :is(input:not([type=checkbox],[type=radio]),select,textarea):focus { outline: none; border-color: var(--ui-border-focus); box-shadow: none; }
+#app :is(input,textarea)::placeholder { color: var(--ui-text-tertiary); }
+#app :is(input,select,textarea):disabled { color: var(--ui-text-disabled); border-color: #24415f; background-color: #0b1a30; }
+#app input[type=checkbox] {
+  appearance: none; display: inline-grid; place-content: center; width: 14px; height: 14px; min-height: 14px;
+  flex: 0 0 14px; padding: 0; margin: 0; border: 1px solid var(--ui-checkbox-border); border-radius: 0; background: transparent; vertical-align: middle;
+}
+#app input[type=checkbox]:checked { background: var(--ui-checkbox-checked-bg); }
+#app input[type=checkbox]:checked::after { content:""; width: 4px; height: 8px; border: solid white; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+#app input[type=checkbox]:indeterminate { background: var(--ui-checkbox-indeterminate-bg); }
+#app input[type=checkbox]:indeterminate::after { content:""; width: 8px; height: 2px; background: white; }
+#app input[type=checkbox]:disabled { border-color: var(--ui-checkbox-disabled-border); background: var(--ui-checkbox-disabled-bg); }
+#app label:has(> input[type=checkbox]) { gap: 10px; }
+#app .modal-overlay { background: var(--ui-dialog-mask); backdrop-filter: none; }
+#app .modal-card {
+  background: var(--ui-dialog-bg); border: 1px solid var(--ui-dialog-border); border-radius: 4px;
+  max-width: calc(100% - 32px); max-height: calc(100dvh - 32px); overflow-y: auto;
+}
+#app .modal-card::before { display: none; }
+#app .modal-card > :is(h3,.panel-head,.section-head):first-child, #app .assistant-head {
+  min-height: 46px; margin: 0 0 16px; padding: 8px 14px; background: rgba(18,61,106,.5) url("./ui-spec/popup-header-bg.png") center / cover no-repeat;
+  color: var(--ui-text-primary); border-bottom: 1px solid #20659e;
+}
+#app .confirm-dialog { width: min(420px, calc(100% - 32px)); padding: 0 0 16px; }
+#app .confirm-dialog > :is(p,.button-row,div:not(.panel-head)) { padding-inline: 16px; }
+#app .confirm-dialog .button-row button { min-height: 38px; min-width: 104px; }
+#app .assistant-panel {
+  inset: 64px 0 0 auto; margin: 0; width: min(375px,88vw); height: calc(100dvh - 64px);
+  padding: 14px; max-height: none; overflow-y: auto; background: var(--ui-drawer-bg);
+  border: 1px solid var(--ui-drawer-border); border-radius: 0; box-shadow: var(--ui-drawer-shadow);
+}
+#app .assistant-head { margin: -14px -14px 16px; min-height: 48px; }
+#app .toast { border-radius: 4px; background: var(--ui-bg-elevated); color: var(--ui-text-primary); border-color: var(--ui-border-strong); }
+#app table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; border-radius: 0; border: 1px solid transparent; }
+#app table :is(td,th) { height: auto; padding: 8px 12px; border: 1px solid #174b80; background: transparent; color: #d4e0f1; white-space: normal; overflow-wrap: anywhere; font: 400 14px/22px "Microsoft YaHei",sans-serif; }
+#app table thead th { background: var(--ui-bg-table-head); color: var(--ui-text-primary); }
+#app tbody > tr { background: #0b203d; }
+#app tbody > tr:nth-child(even), #app .task-table tbody:nth-of-type(even) .task-summary { background: #0e2747; }
+#app tbody > tr:hover, #app .task-summary:has([aria-expanded=true]) { background: #163a66; }
+#app .task-table .action-column { width: 116px; }
+#app td :is(.button,.ghost) { min-height: 28px; min-width: min(88px,100%); max-width: 100%; border-radius: 0; padding: 3px 8px; white-space: normal; }
+#app .task-table td[colspan] { background: var(--ui-table-detail-bg); border-color: var(--ui-table-detail-border); padding: 12px; }
+#app .task-table .workflow-selector { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#app .login-shell { display: grid; place-items: center; padding: 24px; }
+#app .login-panel { width: min(440px,100%); background: var(--ui-bg-panel); border: 1px solid var(--ui-border); border-radius: 4px; box-shadow: none; }
+#app .login-ribbon { background: var(--ui-bg-header) url("./ui-spec/header-image.png") center / cover no-repeat; border-radius: 0; }
+#app .login-ribbon::before { display: none; }
+#app .login-grid { display: block; }
+#app .login-form-card { background: transparent; border: 0; border-radius: 0; }
+html, body, #app * { scrollbar-width: thin; scrollbar-color: var(--ui-scrollbar-thumb) var(--ui-scrollbar-track); }
+@supports selector(::-webkit-scrollbar) {
+  html, body, #app * { scrollbar-width: auto; scrollbar-color: auto; }
+  ::-webkit-scrollbar, #app *::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track, #app *::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: #0a1c37; }
+  ::-webkit-scrollbar-thumb, #app *::-webkit-scrollbar-thumb { background: #2b5678; min-height: 32px; border: 2px solid #0a1c37; border-radius: 0; }
+  ::-webkit-scrollbar-thumb:hover, #app *::-webkit-scrollbar-thumb:hover { background: #37709b; }
+  ::-webkit-scrollbar-thumb:active, #app *::-webkit-scrollbar-thumb:active { background: #4385b5; }
+}
+@media (max-width: 880px) {
+  .app-shell .sidebar { position: relative; top: 0; width: 100%; height: auto; }
+  .sidebar .sidebar-menu { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); }
+  .app-shell .shell-main { width: 100%; max-width: 100%; padding: 12px; margin: 0; }
+  .app-shell .view-host { padding: 0 12px 12px; }
+  .platform-header { padding-inline: 12px; }
+  .platform-brand { gap: 8px; }
+  .platform-brand strong { font-size: clamp(14px,3vw,26px); gap: 1px; }
+}
+@media (max-width: 600px) {
+  .platform-header, .platform-actions { gap: 4px; }
+  .platform-brand img { width: 24px; height: 32px; }
+  .platform-actions .platform-clock { width: 68px; }
+  .platform-clock time { font-size: 14px; }
+  .platform-clock time + time { font-size: 10px; }
+  .platform-clock + .platform-icon { margin: 0; }
+  .platform-user { font-size: 11px; gap: 2px; }
+  .platform-user img { width: 14px; height: 14px; }
+  .platform-icon { width: 28px; }
+  #app .task-table .workflow-selector { grid-template-columns: 1fr; }
+}
+@media(max-width:425px) { #app .assistant-panel { width: 100%; } }
+
+
+#app table.stacked-table { display: block; }
+#app .stacked-table colgroup { display: none; }
+#app .stacked-table thead {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+#app .stacked-table tbody, #app .stacked-table tbody tr { display: block; }
+#app .stacked-table tbody tr { border: 1px solid var(--ui-border); margin-bottom: 8px; }
+#app .stacked-table tbody :is(td,th) {
+  display: grid; grid-template-columns: minmax(72px,30%) minmax(0,1fr);
+  gap: 8px; align-items: center; text-align: left; border: 0; border-bottom: 1px solid var(--ui-divider);
+}
+#app .stacked-table [data-field]::before { content: attr(data-field); color: var(--ui-text-secondary); }
+#app .stacked-table td[colspan] { display: block; }
+#app .view-host :is(.fuel-input-card,.fuel-result-card,.calendar-month-card,.launch-strategy-card,.smart-plan-card,.assessment-window-card,.tracking-card,.requirement-card,.template-card,.compare-pane,.calendar-compare-history-item,.history-result-card,.history-empty-state,.monitor-day-card,.monitor-gantt-work-card,.monitoring-plan-card,.report-monitor-list,.stat-card,.evaluation-flow-card,.rule-entry,.simple-card) {
+  border-color: var(--ui-border); border-radius: 2px; background-color: var(--ui-bg-card); box-shadow: none;
+}
+@media (prefers-reduced-motion:reduce) {
+  #app *, #app *::before, #app *::after { scroll-behavior: auto; animation-duration: 0.01ms; transition-duration: 0.01ms; }
+}
+
+.platform-nav-icon { flex: none; }
+#app .history-result-table { min-width: 0; }
+#app .history-result-table td.history-cell { display: table-cell; }
+#app .history-result-table .stacked-table td.history-cell { display: grid; }
+#app .history-cell.title small { display: block; color: var(--ui-text-secondary); }
+#app .history-search-box { background: transparent; border: 0; box-shadow: none; }
+#app .login-ribbon strong { text-shadow: none; font-size: 22px; }
+@media (max-width:425px) {
+  .platform-header { padding: 0 6px; }
+  .platform-user { max-width: 64px; overflow-wrap: anywhere; }
+  .platform-brand { gap: 4px; }
+}
+
+.view-host > div:has(> section.panel) { display: grid; align-content: start; gap: var(--ui-module-gap); }
+.view-host > div:has(> section.panel) > .topbar { margin-bottom: -10px; }
+#app .assessment-pill.orange { color: var(--ui-alert-major); }
+#app .assessment-pill.red { color: var(--ui-danger); }
+#app .assessment-pill.green { color: var(--ui-success); }
+#app .progress-track { height: 6px; background: #173a61; }
+#app .progress-track > span { background: #39dec4; }
+#app .platform-icon:focus-visible { background: var(--ui-menu-interactive-bg); }

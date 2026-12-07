@@ -490,7 +490,7 @@ function formatDisplayDate(iso) {
           <div class="muted">比较时间、人员、资源、余量、冲突和完成度，并给出结论建议。</div>
         </div>
       </div>
-      <table class="fuel-report-table">
+      <table v-table-layout class="fuel-report-table">
         <thead>
           <tr>
             <th>流程</th>

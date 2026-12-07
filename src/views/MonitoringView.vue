@@ -5547,7 +5547,7 @@ function handleEvidenceUpload(event, workId, key) {
         </div>
 
         <div v-if="selectedPersonWorkSchedule.length" class="person-schedule-table-wrap">
-          <table class="person-schedule-table">
+          <table v-table-layout class="person-schedule-table">
             <thead>
               <tr>
                 <th>日期</th>
