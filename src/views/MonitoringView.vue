@@ -4834,117 +4834,48 @@ function handleEvidenceUpload(event, workId, key) {
         </div>
 
         <div v-if="isSingleDayMonitorGantt" class="monitor-gantt-single-day">
-          <div class="monitor-gantt-single-head">
+          <header class="agenda-header">
             <div>
-              <h3>{{ formatDisplayDate(monitorGanttVisibleRange.startDate) }}</h3>
-              <div class="muted">单日视图展示当天全部工作；点击工作卡片可查看具体内容。</div>
+              <h3>当天工作</h3>
+              <small>{{ formatDisplayDate(monitorGanttVisibleRange.startDate) }} · {{ monitorGanttSingleDayWorks.length }} 项</small>
             </div>
-            <div class="monitoring-day-head-actions">
-              <div class="monitoring-weather-chip">{{ buildWeatherInfo(monitorGanttVisibleRange.startDate) }}</div>
-              <button class="button small" type="button" @click.stop.prevent="openMonitorGanttAddWork">新增工作</button>
-            </div>
-          </div>
+            <button class="button small" type="button" @click="openMonitorGanttAddWork">新增工作</button>
+          </header>
+          <p class="agenda-weather">{{ buildWeatherInfo(monitorGanttVisibleRange.startDate) }}</p>
 
-          <div v-if="monitorGanttSingleDayTimelineGroups.length" class="monitor-day-timeline-shell">
-            <div class="monitor-day-scale">
-              <div
-                v-for="tick in selectedDayScaleTicks"
-                :key="`gantt-${tick.label}`"
-                class="monitor-day-scale-tick"
-                :class="{ 'is-end': tick.isEnd }"
-                :style="{ top: tick.top }"
-              >
-                <span class="monitor-day-scale-label">{{ tick.label }}</span>
-                <span class="monitor-day-scale-line"></span>
-              </div>
-            </div>
-
-            <div class="monitor-day-timeline">
-              <div
-                v-for="group in monitorGanttSingleDayTimelineGroups"
-                :key="`gantt-${group.key}`"
-                class="monitor-day-timeline-item"
-              >
-                <div class="monitor-day-axis">
-                  <div class="monitor-day-axis-time">
-                    <span class="monitor-day-axis-start">{{ getTimeRangeStartLabel(group.timeRange) }}</span>
-                    <span class="monitor-day-axis-end">{{ getTimeRangeEndLabel(group.timeRange) }}</span>
+          <div v-if="monitorGanttSingleDayTimelineGroups.length" class="agenda-groups">
+            <section v-for="group in monitorGanttSingleDayTimelineGroups" :key="group.key">
+              <h4 class="agenda-time">{{ getTimeRangeStartLabel(group.timeRange) }} – {{ getTimeRangeEndLabel(group.timeRange) }}</h4>
+              <article v-for="work in group.works" :key="work.id" class="agenda-work">
+                <button class="agenda-open" type="button" aria-haspopup="dialog" @click="openMonitorGanttWork(work)">
+                  <span>
+                    <strong>{{ work.actionLabel }}</strong>
+                    <small>{{ work.planTitle }} · {{ work.workIndexLabel }}</small>
+                  </span>
+                  <span class="agenda-status">{{ work.progressMeta.status }} · {{ work.progressMeta.progress }}%</span>
+                </button>
+                <small v-if="work.operationStatus || isWorkConflictDate(work)" class="agenda-alert">
+                  {{ [work.operationStatus, isWorkConflictDate(work) && '冲突日期'].filter(Boolean).join(' · ') }}
+                </small>
+                <details class="agenda-controls">
+                  <summary>调整工作</summary>
+                  <small>{{ [getWorkTypeTag(work).label, work.flowTitle, work.gasLabel, work.position].filter(Boolean).join(' · ') }}</small>
+                  <label>进度
+                    <input type="range" min="0" max="100" step="1" :value="work.progressMeta.progress"
+                      @input="setWorkProgressFromInput(work.id, $event.target.value)">
+                    {{ work.progressMeta.progress }}%
+                  </label>
+                  <div class="button-row">
+                    <button class="ghost small" type="button" @click="adjustWorkProgress(work.id, -25)">-25%</button>
+                    <button class="ghost small" type="button" @click="adjustWorkProgress(work.id, 25)">+25%</button>
+                    <button class="button small" type="button" @click="markWorkCompleted(work.id)">完成</button>
+                    <button class="ghost small" type="button" @click="markDayWorkAction(work, 'delay')">推迟</button>
+                    <button class="ghost small" type="button" @click="markDayWorkAction(work, 'cancel')">取消</button>
+                    <button class="ghost small" type="button" @click="markDayWorkAction(work, 'redo')">重做</button>
                   </div>
-                  <div
-                    class="monitor-day-axis-dot"
-                    :class="{
-                      done: group.works.every((work) => work.progressMeta.status === '已完成'),
-                      active: group.works.some((work) => work.progressMeta.status === '进行中')
-                    }"
-                  ></div>
-                </div>
-
-                <div class="monitor-day-group">
-                  <div
-                    v-for="work in group.works"
-                    :key="`gantt-${work.id}`"
-                    class="monitor-day-timeline-card monitor-gantt-work-card"
-                    :class="{ conflict: isWorkConflictDate(work) }"
-                    @click.stop.prevent="openMonitorGanttWork(work)"
-                  >
-                    <div class="monitor-day-card-head">
-                      <div class="monitor-day-card-title-block">
-                        <div class="monitor-day-card-tag-row">
-                          <span class="monitor-day-type-tag" :class="`is-${getWorkTypeTag(work).tone}`">
-                            {{ getWorkTypeTag(work).label }}
-                          </span>
-                        </div>
-                        <strong class="monitor-day-card-title">{{ work.actionLabel }}</strong>
-                        <div class="monitor-day-card-subtitle">{{ work.planTitle }}</div>
-                      </div>
-                      <div class="monitor-day-card-status">
-                        <span class="monitor-day-status-icon" :class="`is-${getWorkStatusIconClass(work.progressMeta)}`" aria-hidden="true"></span>
-                        <span class="chip">{{ work.workIndexLabel }}</span>
-                        <span class="chip" :class="{ active: work.progressMeta.status === '已完成' }">{{ work.progressMeta.status }}</span>
-                        <span v-if="isWorkConflictDate(work)" class="chip warning">冲突日期</span>
-                        <span v-if="work.operationStatus" class="chip work-action-chip">{{ work.operationStatus }}</span>
-                      </div>
-                    </div>
-
-                    <div class="monitor-day-card-meta">
-                      <span>{{ work.flowTitle }}</span>
-                      <span>{{ work.gasLabel }}</span>
-                      <span>{{ work.position }}</span>
-                    </div>
-
-                    <div class="monitor-day-progress" @click.stop>
-                      <div class="monitor-day-progress-head">
-                        <span class="monitor-day-progress-label">进度</span>
-                        <strong>{{ work.progressMeta.progress }}%</strong>
-                      </div>
-                      <div class="monitor-day-progress-bar">
-                        <span :style="{ width: progressWidth(work.progressMeta.progress) }"></span>
-                      </div>
-                      <input
-                        class="progress-range-input"
-                        type="range"
-                        min="0"
-                        max="100"
-                        step="1"
-                        :value="work.progressMeta.progress"
-                        @input="setWorkProgressFromInput(work.id, $event.target.value)"
-                      >
-                      <div class="button-row monitor-day-progress-actions">
-                        <button class="ghost small" type="button" @click.stop.prevent="adjustWorkProgress(work.id, -25)">-25%</button>
-                        <button class="ghost small" type="button" @click.stop.prevent="adjustWorkProgress(work.id, 25)">+25%</button>
-                        <button class="button small" type="button" @click.stop.prevent="markWorkCompleted(work.id)">完成</button>
-                      </div>
-                    </div>
-
-                    <div class="button-row monitor-day-work-actions" @click.stop>
-                      <button class="ghost small action-delay" type="button" @click.stop.prevent="markDayWorkAction(work, 'delay')">推迟</button>
-                      <button class="ghost small action-cancel" type="button" @click.stop.prevent="markDayWorkAction(work, 'cancel')">取消</button>
-                      <button class="ghost small action-redo" type="button" @click.stop.prevent="markDayWorkAction(work, 'redo')">重做</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+                </details>
+              </article>
+            </section>
           </div>
           <div v-else class="notice-card" style="margin-top: 16px;">
             <span>这一天暂时没有已生成的工作安排。</span>
@@ -5925,15 +5856,31 @@ function handleEvidenceUpload(event, workId, key) {
 .single-day-split .schedule-tree-line .monitor-gantt-axis,
 .single-day-split .schedule-tree-line .monitor-gantt-row-track { min-width: 0; }
 .single-day-split .monitor-gantt-single-day { min-width: 0; padding: 1rem; }
-.single-day-split .monitor-gantt-single-head { flex-wrap: wrap; }
-.single-day-split .monitoring-day-head-actions { justify-content: flex-start; }
-.single-day-split .monitor-day-timeline { padding-left: 0; }
-.single-day-split .monitor-day-timeline::before,
-.single-day-split .monitor-day-scale { display: none; }
-.single-day-split .monitor-day-timeline-item { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
-.single-day-split .monitor-day-axis-time { position: static; display: flex; gap: .5rem; }
-.single-day-split .monitor-day-axis-dot { display: none; }
-.single-day-split .monitor-day-card-head { flex-wrap: wrap; }
+.agenda-header, .agenda-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.agenda-header h3, .agenda-time { margin: 0; }
+.agenda-header small, .agenda-work small { color: #a9bdd7; }
+.agenda-weather { margin: .8rem 0; padding: .55rem .75rem; border-left: 2px solid #ddb16d; background: #202d40; color: #e1cba5; font-size: .85rem; }
+.agenda-groups { display: grid; gap: 1rem; }
+.agenda-time { display: flex; align-items: center; gap: .7rem; font-size: .9rem; font-variant-numeric: tabular-nums; color: #9ed8ed; }
+.agenda-time::after { content: ""; flex: 1; height: 1px; background: #31435c; }
+.agenda-work { margin-top: .5rem; padding: .65rem .85rem; background: #182c46; border: 1px solid #30465f; border-radius: .4rem; }
+button.agenda-open { width: 100%; padding: .2rem 0; text-align: left; background: transparent; border: 0; color: inherit; }
+.agenda-open:hover strong { text-decoration: underline; }
+.agenda-open strong, .agenda-open small { display: block; overflow-wrap: anywhere; }
+.agenda-open strong { font-size: 1rem; }
+.agenda-open small { margin-top: .2rem; font-weight: normal; }
+.agenda-status { flex: none; color: #b3cfdf; font-size: .8rem; }
+.agenda-controls { margin-top: .4rem; font-size: .85rem; }
+.agenda-controls summary { width: fit-content; color: #92caef; cursor: pointer; }
+.agenda-controls[open] summary { margin-bottom: .6rem; }
+.agenda-controls label { display: flex; align-items: center; gap: .6rem; margin: .6rem 0; }
+.agenda-controls input { flex: 1; min-width: 0; }
+.agenda-work .agenda-alert { color: #f1bc75; }
 .schedule-tree-line {
   display: grid;
   grid-template-columns: var(--tree-width) minmax(var(--monitor-gantt-min-width), 1fr);
