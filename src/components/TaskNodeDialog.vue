@@ -7,6 +7,7 @@ const modal = ref(null);
 const selected = ref(props.initialDate);
 const cursor = ref(new Date(props.initialDate + "T12:00:00"));
 const title = ref("");
+const description = ref("");
 const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
 const cells = computed(() => {
   const year = cursor.value.getFullYear();
@@ -25,7 +26,7 @@ function shiftMonth(amount) {
   cursor.value = new Date(cursor.value.getFullYear(), cursor.value.getMonth() + amount, 1, 12);
 }
 function submit() {
-  if (title.value.trim() && props.save({ id: crypto.randomUUID(), title: title.value.trim(), dateIso: selected.value })) {
+  if (title.value.trim() && props.save({ id: crypto.randomUUID(), title: title.value.trim(), description: description.value.trim(), dateIso: selected.value })) {
     modal.value.close();
   }
 }
@@ -54,8 +55,14 @@ onMounted(() => modal.value.showModal());
       </section>
       <form @submit.prevent="submit">
         <strong>{{ selected }}</strong>
-        <ul v-if="selectedNodes.length"><li v-for="node in selectedNodes" :key="node.id">{{ node.title }}</li></ul>
+        <ul v-if="selectedNodes.length">
+          <li v-for="node in selectedNodes" :key="node.id">
+            {{ node.title }}
+            <small v-if="node.description" class="node-description">{{ node.description }}</small>
+          </li>
+        </ul>
         <label class="field">节点名称<input v-model.trim="title" required autofocus></label>
+        <label class="field">节点描述（选填）<textarea v-model="description" rows="3"></textarea></label>
         <span v-if="error" role="alert">{{ error }}</span>
         <div class="button-row"><button class="ghost" type="button" @click="modal.close()">取消</button><button class="button" :disabled="!title">保存节点</button></div>
       </form>
@@ -72,6 +79,8 @@ onMounted(() => modal.value.showModal());
 .day { position: relative; min-height: 2.3rem; color: inherit; background: #203856; border: 1px solid transparent; }
 .day[aria-pressed=true] { background: #29577d; border-color: #68caec; }
 .day i { position: absolute; bottom: 2px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: #6bdad1; }
+.node-description { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+textarea { resize: vertical; }
 form { display: grid; align-content: start; gap: 1rem; min-width: 0; }
 @media(max-width: 650px) { .node-layout { grid-template-columns: 1fr; } }
 </style>
