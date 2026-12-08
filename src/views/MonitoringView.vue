@@ -83,9 +83,6 @@ const monitorGanttZoomLevels = [
   { level: 4, label: "三日", days: 3, axisUnit: "day" },
   { level: 5, label: "单日", days: 1, axisUnit: "day" }
 ];
-const monitorGanttBaseRowHeight = 58;
-const monitorGanttLaneHeight = 24;
-const monitorGanttLaneTopOffset = 22;
 
 const state = reactive({
   selectedGas: currentUser.value?.role === "engineer" ? "all" : currentUser.value?.gasType || "oxygen",
@@ -687,6 +684,12 @@ const monitorGanttAxisColumns = computed(() =>
   monitorGanttAxisUnit.value === "month" ? monitorGanttMonthColumns.value : monitorGanttDateColumns.value
 );
 
+const expandedSchedulePlans = reactive(new Set());
+function toggleSchedulePlan(id) {
+  if (expandedSchedulePlans.has(id)) expandedSchedulePlans.delete(id);
+  else expandedSchedulePlans.add(id);
+}
+
 const monitorGanttVisiblePlanRows = computed(() => {
   const { startDate, endDate, visibleDays } = monitorGanttVisibleRange.value;
   return filteredNormalizedPlans.value
@@ -709,7 +712,6 @@ const monitorGanttVisiblePlanRows = computed(() => {
         widthPercent: (spanDays / visibleDays) * 100,
         isClippedStart: compareIso(plan.startDate, startDate) < 0,
         isClippedEnd: compareIso(plan.endDate, endDate) > 0,
-        rowHeight: getMonitorGanttRowHeight(plan, visibleStartDate, visibleEndDate),
         conflictSummary: buildPlanConflictSummary(plan)
       };
     });
@@ -1356,44 +1358,14 @@ function getPlanWorkDateSet(plan) {
 }
 
 function buildMonitorPlanWorkDaySegments(row) {
-  const rowVisibleDays = Math.max(1, diffDays(row.visibleStartDate, row.visibleEndDate) + 1);
-  const visibleWorkDays = getPlanWorkDays(row)
-    .filter((workDay) => compareIso(workDay.dateIso, row.visibleStartDate) >= 0 && compareIso(workDay.dateIso, row.visibleEndDate) <= 0)
-  return assignMonitorWorkDayLayoutLanes(visibleWorkDays).workDays.map((workDay) => ({
-      ...workDay,
-      leftPercent: (diffDays(row.visibleStartDate, workDay.dateIso) / rowVisibleDays) * 100,
-      widthPercent: (1 / rowVisibleDays) * 100,
-      topPx: monitorGanttLaneTopOffset + workDay.layoutLane * monitorGanttLaneHeight,
-      heightPx: monitorGanttLaneHeight - 4,
-      hasConflict: isMonitorWorkDayConflict(row, workDay)
-    }));
-}
-
-function assignMonitorWorkDayLayoutLanes(workDays) {
-  const groups = new Map();
-  workDays.forEach((workDay) => {
-    if (!groups.has(workDay.dateIso)) groups.set(workDay.dateIso, []);
-    groups.get(workDay.dateIso).push(workDay);
-  });
-  let laneCount = 1;
-  const result = [];
-  [...groups.entries()].sort(([left], [right]) => compareIso(left, right)).forEach(([, items]) => {
-    const sorted = [...items].sort((left, right) =>
-      String(left.timeRange || "").localeCompare(String(right.timeRange || "")) || (left.sortKey || 0) - (right.sortKey || 0)
-    );
-    laneCount = Math.max(laneCount, sorted.length);
-    sorted.forEach((workDay, index) => {
-      result.push({ ...workDay, layoutLane: index, laneCount: sorted.length });
-    });
-  });
-  return { workDays: result, laneCount };
-}
-
-function getMonitorGanttRowHeight(plan, visibleStartDate, visibleEndDate) {
-  const visibleWorkDays = getPlanWorkDays(plan)
-    .filter((workDay) => compareIso(workDay.dateIso, visibleStartDate) >= 0 && compareIso(workDay.dateIso, visibleEndDate) <= 0);
-  const laneCount = assignMonitorWorkDayLayoutLanes(visibleWorkDays).laneCount;
-  return Math.max(monitorGanttBaseRowHeight, 34 + laneCount * monitorGanttLaneHeight);
+  const visibleDays = Math.max(1, diffDays(row.visibleStartDate, row.visibleEndDate) + 1);
+  return getPlanWorkDays(row).map(workDay => ({
+    ...workDay,
+    inView: compareIso(workDay.dateIso, row.visibleStartDate) >= 0 && compareIso(workDay.dateIso, row.visibleEndDate) <= 0,
+    leftPercent: diffDays(row.visibleStartDate, workDay.dateIso) / visibleDays * 100,
+    widthPercent: 100 / visibleDays,
+    hasConflict: isMonitorWorkDayConflict(row, workDay)
+  }));
 }
 
 function isMonitorWorkDayConflict(plan, workDay) {
@@ -4650,11 +4622,12 @@ function handleEvidenceUpload(event, workId, key) {
         </div>
 
         <div
-          v-if="!isSingleDayMonitorGantt"
-          class="monitor-gantt-planner"
+          class="monitor-gantt-planner schedule-tree"
           :style="{ '--monitor-gantt-min-width': monitorGanttAxisUnit === 'day' ? `${Math.max(760, monitorGanttVisibleRange.visibleDays * 76)}px` : '960px' }"
         >
-          <div class="monitor-gantt-axis" :class="monitorGanttAxisUnit">
+          <div class="schedule-tree-line schedule-tree-header">
+            <strong class="schedule-tree-label">计划 / 工作项</strong>
+            <div class="monitor-gantt-axis" :class="monitorGanttAxisUnit">
             <template v-if="monitorGanttAxisUnit === 'month'">
               <div
                 v-for="column in monitorGanttAxisColumns"
@@ -4685,10 +4658,16 @@ function handleEvidenceUpload(event, workId, key) {
             </template>
           </div>
 
+          </div>
           <div class="monitor-gantt-body">
-              <div v-for="row in monitorGanttVisiblePlanRows" :key="row.id" class="monitor-gantt-row" :style="{ minHeight: `${row.rowHeight}px` }">
-              <div class="monitor-gantt-row-track" :style="{ minHeight: `${row.rowHeight}px` }" @click="openMonitorGanttTrackDay">
-                <span
+            <template v-for="row in monitorGanttVisiblePlanRows" :key="row.id">
+              <div class="schedule-tree-line">
+                <button type="button" class="schedule-tree-label schedule-tree-toggle" :aria-expanded="expandedSchedulePlans.has(row.id)" @click="toggleSchedulePlan(row.id)">
+                  <span aria-hidden="true">{{ expandedSchedulePlans.has(row.id) ? "▾" : "▸" }}</span>
+                  <span class="tree-text" :title="row.name">{{ row.name }}</span>
+                </button>
+                <div class="monitor-gantt-row-track" @click="openMonitorGanttTrackDay">
+                  <span
                   v-for="column in monitorGanttAxisColumns"
                   :key="`${row.id}-${column.key}`"
                   class="monitor-gantt-track-cell"
@@ -4696,7 +4675,7 @@ function handleEvidenceUpload(event, workId, key) {
                   :style="monitorGanttAxisCellStyle(column)"
                   aria-hidden="true"
                 ></span>
-                <div
+                  <div
                   class="monitor-gantt-plan-range-bg"
                   :class="{
                     'completed-plan-strip': row.completionMeta?.complete,
@@ -4707,12 +4686,30 @@ function handleEvidenceUpload(event, workId, key) {
                   :style="monitorGanttPlanStyle(row)"
                   :title="row.conflictSummary.title || row.name"
                 >
-                  <button
-                    v-for="workDay in buildMonitorPlanWorkDaySegments(row)"
-                    :key="workDay.id"
+                    <button class="plan-strip-label monitor-gantt-range-label" type="button" @click.stop.prevent="openPlanDetail(row.id)">
+                    {{ state.selectedGas === "all" ? `${row.gasLabel} · ${planStripLabel(row)}` : planStripLabel(row) }}</button>
+                  </div>
+                </div>
+              </div>
+              <template v-if="expandedSchedulePlans.has(row.id)">
+                <div v-for="workDay in buildMonitorPlanWorkDaySegments(row)" :key="workDay.id" class="schedule-tree-line child-line">
+                  <button class="schedule-tree-label child-label" type="button" @click="handleMonitorWorkDayClick(row, workDay)">
+                    <span class="tree-text" :title="workDay.actionLabel">{{ workDay.actionLabel || planStripLabel(row) }}</span>
+                  </button>
+                  <div class="monitor-gantt-row-track" @click="openMonitorGanttTrackDay">
+                    <span
+                  v-for="column in monitorGanttAxisColumns"
+                  :key="`${row.id}-${column.key}`"
+                  class="monitor-gantt-track-cell"
+                  :class="{ today: column.isToday, weekend: column.isWeekend }"
+                  :style="monitorGanttAxisCellStyle(column)"
+                  aria-hidden="true"
+                ></span>
+                    <div v-if="workDay.inView" class="schedule-work-range" :style="monitorGanttPlanStyle(row)">
+                      <button
                     class="monitor-gantt-work-day-segment"
                     :class="{ dragging: dragState.active && dragState.workDayId === workDay.id, conflict: workDay.hasConflict, locked: workDay.manualLocked }"
-                    :style="monitorWorkDayDragStyle(row.id, workDay.id, { left: `${workDay.leftPercent}%`, width: `${workDay.widthPercent}%`, top: `${workDay.topPx}px`, height: `${workDay.heightPx}px`, background: row.color })"
+                    :style="monitorWorkDayDragStyle(row.id, workDay.id, { left: `${workDay.leftPercent}%`, width: `${workDay.widthPercent}%`, top: '0px', height: '100%', background: row.color })"
                     type="button"
                     :title="`${row.name} / ${workDay.actionLabel} / ${formatDisplayDate(workDay.dateIso)}`"
                     @pointerdown="beginPlanDrag(row, monitorGanttVisibleRange.startDate, $event, workDay)"
@@ -4731,12 +4728,11 @@ function handleEvidenceUpload(event, workId, key) {
                     </span>
                     <span class="work-segment-delete" role="button" tabindex="0" @pointerdown.stop @click.stop.prevent="deleteScheduleWorkDay(row, workDay)">×</span>
                   </button>
-                  <button class="plan-strip-label monitor-gantt-range-label" type="button" @click.stop.prevent="openPlanDetail(row.id)">
-                    {{ state.selectedGas === "all" ? `${row.gasLabel} · ${planStripLabel(row)}` : planStripLabel(row) }}
-                  </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
+              </template>
+            </template>
             <div v-if="!monitorGanttVisiblePlanRows.length" class="notice-card">
               <span>当前甘特视窗内没有可展示的规划条带。</span>
               <span class="warning">无计划</span>
@@ -4744,7 +4740,7 @@ function handleEvidenceUpload(event, workId, key) {
           </div>
         </div>
 
-        <div v-else class="monitor-gantt-single-day">
+        <div v-if="isSingleDayMonitorGantt" class="monitor-gantt-single-day">
           <div class="monitor-gantt-single-head">
             <div>
               <h3>{{ formatDisplayDate(monitorGanttVisibleRange.startDate) }}</h3>
@@ -5797,3 +5793,28 @@ function handleEvidenceUpload(event, workId, key) {
 </template>
 
 
+
+<style scoped>
+.schedule-tree { --tree-width: clamp(9rem, 22vw, 19rem); }
+.schedule-tree-line {
+  display: grid;
+  grid-template-columns: var(--tree-width) minmax(var(--monitor-gantt-min-width), 1fr);
+  min-width: calc(var(--tree-width) + var(--monitor-gantt-min-width));
+  border-bottom: 1px solid #294368;
+}
+.schedule-tree-label {
+  position: sticky; left: 0; z-index: 2; min-width: 0;
+  display: flex; align-items: center; gap: .5rem;
+  padding: .5rem .8rem; border: 0; border-right: 1px solid #345077;
+  color: inherit; background: #192d4d; text-align: left; font: inherit;
+}
+.schedule-tree-header .schedule-tree-label { background: #264474; font-weight: bold; }
+.tree-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.child-label { padding-left: 2.2rem; background: #14243e; }
+.schedule-tree-toggle:hover, .child-label:hover { background: #233f63; }
+.schedule-tree-line .monitor-gantt-row-track { min-height: 42px; }
+.schedule-tree-line .monitor-gantt-range-label { inset: 0; width: 100%; height: 100%; }
+.child-line .monitor-gantt-row-track { min-height: 34px; }
+.schedule-work-range { position: absolute; top: 4px; bottom: 4px; pointer-events: none; }
+.schedule-work-range .monitor-gantt-work-day-segment { pointer-events: auto; }
+</style>
