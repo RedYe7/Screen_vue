@@ -733,7 +733,7 @@ const boardColumns = computed(() => {
       const meta = scheduleProgress(plan, day);
       groups[progressStatusLabel(meta.progress)].push({
         id: scheduleWorkId(plan, day), title: day.actionLabel || plan.name,
-        planName: plan.name, date: day.dateIso, progress: meta.progress
+        planName: plan.name, dateIso: day.dateIso, progress: meta.progress
       });
     }
   }
@@ -741,7 +741,7 @@ const boardColumns = computed(() => {
     if (monitorGanttVisibleRange.value.visibleDays !== 1 || work.dateIso !== monitorGanttVisibleRange.value.startDate) continue;
     const item = buildCustomMonitoringWorkItem(work);
     groups[progressStatusLabel(item.progressMeta.progress)].push({
-      id: item.id, title: item.actionLabel, planName: item.planTitle, date: item.dateIso, progress: item.progressMeta.progress
+      id: item.id, title: item.actionLabel, planName: item.planTitle, dateIso: item.dateIso, progress: item.progressMeta.progress
     });
   }
   return groups;
@@ -4665,10 +4665,11 @@ function handleEvidenceUpload(event, workId, key) {
           <h3>{{ status }} <small>{{ boardColumns[status].length }}</small></h3>
           <article v-for="work in boardColumns[status]" :key="work.id" class="board-card" draggable="true"
             :class="{ dragging: draggedBoardWork?.id === work.id }"
+            @click="openMonitorGanttWork(work)"
             @dragstart="startBoardDrag($event, work, status)" @dragend="endBoardDrag">
-            <strong>{{ work.title }}</strong>
-            <small>{{ work.planName }} · {{ work.date }}</small>
-            <select :aria-label="work.title + '的状态'" :value="status" @change="setBoardStatus(work, $event.target.value)">
+            <button type="button" class="board-work-title" aria-haspopup="dialog" @click.stop="openMonitorGanttWork(work)">{{ work.title }}</button>
+            <small>{{ work.planName }} · {{ work.dateIso }}</small>
+            <select @click.stop :aria-label="work.title + '的状态'" :value="status" @change="setBoardStatus(work, $event.target.value)">
               <option v-for="value in boardStatuses" :key="value">{{ value }}</option>
             </select>
           </article>
@@ -5896,6 +5897,8 @@ function handleEvidenceUpload(event, workId, key) {
 .board-card[draggable] { cursor: grab; }
 .board-card.dragging { opacity: .55; }
 .board-column.drop-target { border-color: #66c4e5; background: #19344f; }
+.board-work-title { justify-self: start; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: bold; text-align: left; cursor: pointer; }
+.board-work-title:hover { text-decoration: underline; }
 .board-card select { justify-self: start; }
 .tree-progress { margin-left: auto; white-space: nowrap; }
 @media (max-width: 720px) { .schedule-board { grid-template-columns: 1fr; } }
