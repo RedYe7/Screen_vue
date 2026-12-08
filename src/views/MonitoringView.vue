@@ -183,16 +183,23 @@ function getSelectedGasTypes() {
   return state.selectedGas === "all" ? ["oxygen", "hydrogen", "nitrogen", "helium"] : [state.selectedGas];
 }
 
+// Launch rows already carry the plan prefix after normalization.
+function scheduleWorkId(plan, day) {
+  return plan.sourceType === "launch" ? day.id : `${plan.id}-${day.id}`;
+}
+
+function scheduleProgress(plan, day) {
+  const key = scheduleWorkId(plan, day);
+  return workProgressStore.value[key] ?? workProgressStore.value[`${plan.id}-${day.dateIso}`] ?? createEmptyProgress();
+}
+
 function getPlanWorkKeys(plan) {
-  if (plan.sourceType === "launch") {
-    return (plan.scheduleRows || []).map((row) => `${plan.id}-${row.id}`);
-  }
-  return enumerateDates(plan.startDate, plan.endDate).map((dateIso) => `${plan.id}-${dateIso}`);
+  return getPlanWorkDays(plan).map(day => scheduleWorkId(plan, day));
 }
 
 function getPlanCompletionMeta(plan) {
-  const workKeys = getPlanWorkKeys(plan);
-  if (!workKeys.length) {
+  const workDays = getPlanWorkDays(plan);
+  if (!workDays.length) {
     return {
       totalCount: 0,
       completedCount: 0,
@@ -202,13 +209,13 @@ function getPlanCompletionMeta(plan) {
     };
   }
 
-  const progressValues = workKeys.map((key) => workProgressStore.value[key]?.progress || 0);
+  const progressValues = workDays.map(day => scheduleProgress(plan, day).progress);
   const completedCount = progressValues.filter((value) => value >= 100).length;
-  const progress = Math.round(progressValues.reduce((sum, value) => sum + value, 0) / workKeys.length);
-  const complete = completedCount === workKeys.length;
+  const progress = Math.round(progressValues.reduce((sum, value) => sum + value, 0) / workDays.length);
+  const complete = completedCount === workDays.length;
 
   return {
-    totalCount: workKeys.length,
+    totalCount: workDays.length,
     completedCount,
     progress,
     complete,
@@ -716,6 +723,34 @@ const monitorGanttVisiblePlanRows = computed(() => {
       };
     });
 });
+
+const scheduleView = ref("gantt");
+const boardStatuses = ["未开始", "进行中", "已完成"];
+const boardColumns = computed(() => {
+  const groups = Object.fromEntries(boardStatuses.map(status => [status, []]));
+  for (const plan of monitorGanttVisiblePlanRows.value) {
+    for (const day of getPlanWorkDays(plan)) {
+      const meta = scheduleProgress(plan, day);
+      groups[progressStatusLabel(meta.progress)].push({
+        id: scheduleWorkId(plan, day), title: day.actionLabel || plan.name,
+        planName: plan.name, date: day.dateIso, progress: meta.progress
+      });
+    }
+  }
+  for (const work of visibleCustomMonitoringWorks.value) {
+    if (monitorGanttVisibleRange.value.visibleDays !== 1 || work.dateIso !== monitorGanttVisibleRange.value.startDate) continue;
+    const item = buildCustomMonitoringWorkItem(work);
+    groups[progressStatusLabel(item.progressMeta.progress)].push({
+      id: item.id, title: item.actionLabel, planName: item.planTitle, date: item.dateIso, progress: item.progressMeta.progress
+    });
+  }
+  return groups;
+});
+
+function setBoardStatus(work, status) {
+  const next = status === "已完成" ? 100 : status === "未开始" ? 0 : 50;
+  updateWorkProgress(work.id, next);
+}
 
 const isSingleDayMonitorGantt = computed(
   () => monitorGanttZoomLevel.value >= monitorGanttZoomLevels.length - 1 || monitorGanttZoomConfig.value.days === 1
@@ -2018,7 +2053,7 @@ function buildWorksForDate(dateIso, plans = normalizedPlans.value) {
 function buildWorkItemFromWorkDay(plan, workDay) {
   const action = workDay.actionLabel || "任务执行";
   const timeRange = normalizeTimeRange(workDay.timeRange || "08:00-10:00");
-  const workId = `${plan.id}-${workDay.id}`;
+  const workId = scheduleWorkId(plan, workDay);
   const people = Array.isArray(workDay.personnel)
     ? normalizePersonnelList(workDay.personnel).map((person) => ({
         ...person,
@@ -2052,7 +2087,7 @@ function buildWorkItemFromWorkDay(plan, workDay) {
     risks: riskSet.risks,
     constraints,
     processSteps: inferProcessSteps(plan, action),
-    progressMeta: workProgressStore.value[workId] || createEmptyProgress(),
+    progressMeta: scheduleProgress(plan, workDay),
     weaknesses: riskSet.weaknesses,
     notices: riskSet.notices,
     tips: riskSet.tips,
@@ -4585,8 +4620,25 @@ function handleEvidenceUpload(event, workId, key) {
         范围内的规划条带。
       </div>
 
+      <div class="schedule-switch" role="group" aria-label="日程视图">
+        <button type="button" :aria-pressed="scheduleView === 'gantt'" @click="scheduleView = 'gantt'">甘特图</button>
+        <button type="button" :aria-pressed="scheduleView === 'board'" @click="scheduleView = 'board'">状态看板</button>
+      </div>
+      <div v-if="scheduleView === 'board'" class="schedule-board">
+        <section v-for="status in boardStatuses" :key="status" class="board-column" :aria-label="status">
+          <h3>{{ status }} <small>{{ boardColumns[status].length }}</small></h3>
+          <article v-for="work in boardColumns[status]" :key="work.id" class="board-card">
+            <strong>{{ work.title }}</strong>
+            <small>{{ work.planName }} · {{ work.date }}</small>
+            <select :aria-label="work.title + '的状态'" :value="status" @change="setBoardStatus(work, $event.target.value)">
+              <option v-for="value in boardStatuses" :key="value">{{ value }}</option>
+            </select>
+          </article>
+          <p v-if="!boardColumns[status].length" class="muted">暂无工作项</p>
+        </section>
+      </div>
       <div
-        v-if="filteredNormalizedPlans.length || isSingleDayMonitorGantt"
+        v-else-if="filteredNormalizedPlans.length || isSingleDayMonitorGantt"
         :key="`monitor-gantt-shell-${monitorGanttRenderKey}-${monitorGanttZoomLevel}`"
         class="monitor-gantt-shell"
         @wheel="handleMonitorGanttWheelZoom"
@@ -4695,6 +4747,7 @@ function handleEvidenceUpload(event, workId, key) {
                 <div v-for="workDay in buildMonitorPlanWorkDaySegments(row)" :key="workDay.id" class="schedule-tree-line child-line">
                   <button class="schedule-tree-label child-label" type="button" @click="handleMonitorWorkDayClick(row, workDay)">
                     <span class="tree-text" :title="workDay.actionLabel">{{ workDay.actionLabel || planStripLabel(row) }}</span>
+                    <small class="tree-progress">{{ scheduleProgress(row, workDay).status }}</small>
                   </button>
                   <div class="monitor-gantt-row-track" @click="openMonitorGanttTrackDay">
                     <span
@@ -5795,6 +5848,17 @@ function handleEvidenceUpload(event, workId, key) {
 
 
 <style scoped>
+.schedule-switch { display: flex; gap: 2px; margin: .75rem 0; }
+.schedule-switch button { padding: .45rem 1rem; border: 1px solid #395b82; background: #14243e; color: inherit; }
+.schedule-switch button[aria-pressed=true] { background: #285181; border-color: #66c4e5; }
+.schedule-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+.board-column { min-width: 0; padding: .8rem; background: #13243d; border: 1px solid #304965; }
+.board-column h3 { display: flex; justify-content: space-between; margin: 0 0 .7rem; }
+.board-card { display: grid; gap: .45rem; margin-top: .5rem; padding: .65rem; background: #1d3657; overflow-wrap: anywhere; }
+.board-card select { justify-self: start; }
+.tree-progress { margin-left: auto; white-space: nowrap; }
+@media (max-width: 720px) { .schedule-board { grid-template-columns: 1fr; } }
+
 .schedule-tree { --tree-width: clamp(9rem, 22vw, 19rem); }
 .schedule-tree-line {
   display: grid;
