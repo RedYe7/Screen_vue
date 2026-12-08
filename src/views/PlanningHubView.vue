@@ -3,6 +3,7 @@ import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { usePlatformState } from "../composables/usePlatformState";
 
+import TaskCreateDialog from "../components/TaskCreateDialog.vue";
 import NewTaskForm from "../components/NewTaskForm.vue";
 import { planningTasks, workflowCards } from "../data/planningTasks";
 
@@ -27,6 +28,9 @@ function finishCreatingTask(task) {
   showToast("任务已加入列表");
 }
 const { currentUser, fuelPlanningToday, globalKeyNodes, saveGlobalKeyNode, removeGlobalKeyNode, showToast } = usePlatformState();
+
+const engineer = computed(() => currentUser.value?.role === "engineer");
+const selectedTask = computed(() => planningTasks.value.find(task => task.id === expandedTask.value));
 
 const TODAY_ISO = fuelPlanningToday || "2026-04-18";
 
@@ -249,8 +253,11 @@ function describeNodeScope(node) {
         <button class="button" type="button" :aria-expanded="creatingTask" @click="creatingTask = !creatingTask">{{ creatingTask ? "取消新增" : "新增任务" }}</button>
       </div>
       <p v-if="requestedFlow">请选择要进入「{{ requestedFlow.title }}」的任务。</p>
-      <NewTaskForm v-if="creatingTask" :role-label="currentUser?.roleLabel"
-        @cancel="creatingTask = false" @created="finishCreatingTask" />
+      <component v-if="creatingTask" :is="engineer ? TaskCreateDialog : 'div'" @cancel="creatingTask = false">
+        <NewTaskForm :role-label="currentUser?.roleLabel" :engineer="engineer"
+          @cancel="creatingTask = false" @created="finishCreatingTask" />
+      </component>
+      <div :class="{ 'task-split': engineer && selectedTask }">
       <table v-table-layout class="task-table" aria-label="任务列表">
         <colgroup><col class="code-column"><col><col class="action-column"></colgroup>
         <thead>
@@ -267,7 +274,7 @@ function describeNodeScope(node) {
               </button>
             </td>
           </tr>
-          <tr v-if="expandedTask === task.id">
+          <tr v-if="!engineer && expandedTask === task.id">
             <td colspan="3">
               <div class="workflow-selector">
                 <button v-for="card in workflowCards" :key="card.id" type="button" class="workflow-link-card" @click="openFlow(task, card)">
@@ -279,6 +286,17 @@ function describeNodeScope(node) {
           </tr>
         </tbody>
       </table>
+        <aside v-if="engineer && selectedTask" class="task-side" :aria-label="selectedTask.name + '专项流程'">
+          <div class="panel-head"><h3>{{ selectedTask.name }} · 专项流程</h3>
+            <button type="button" class="ghost small" @click="selectTask(selectedTask)">收起</button>
+          </div>
+          <div class="workflow-selector">
+            <button v-for="card in workflowCards" :key="card.id" type="button" class="workflow-link-card" @click="openFlow(selectedTask, card)">
+              <strong>{{ card.title }}</strong><span>进入专项流程</span>
+            </button>
+          </div>
+        </aside>
+      </div>
     </section>
 
     <section class="panel global-key-node-entry">
@@ -468,4 +486,13 @@ function describeNodeScope(node) {
 .task-table .task-summary:hover { background: #192b48; }
 .task-table .task-summary th { font-weight: 600; }
 .task-table thead th:last-child, .task-summary td:last-child { text-align: right; }
+.task-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; }
+.task-side { padding: 16px; border: 1px solid var(--ui-border); background: var(--ui-bg-panel); }
+.task-side .workflow-selector { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) {
+  .task-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .task-side { padding: 8px; }
+  .task-side .workflow-selector { grid-template-columns: 1fr; }
+  .task-side .workflow-link-card { padding: 8px; overflow-wrap: anywhere; }
+}
 </style>

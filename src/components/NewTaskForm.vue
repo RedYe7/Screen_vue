@@ -2,7 +2,7 @@
 import { reactive, ref, watch } from "vue";
 import { addPlanningTask } from "../data/planningTasks";
 
-defineProps({ roleLabel: String });
+defineProps({ roleLabel: String, engineer: Boolean });
 const emit = defineEmits(["cancel", "created"]);
 const today = new Date().toLocaleDateString("sv-SE");
 const draft = reactive({
@@ -22,6 +22,15 @@ const exampleBatches = [
 ];
 const preview = ref(null);
 const taskForm = ref(null);
+const imported = ref(false);
+
+function loadPlanInfo() {
+  Object.assign(draft, {
+    name: "示例任务计划", code: "DEMO-PLAN-001", model: "示例型号",
+    type: "单次任务", startDate: today, endDate: today
+  });
+  imported.value = true;
+}
 
 watch(draft, () => {
   preview.value = null;
@@ -62,7 +71,11 @@ function confirmTask() {
         <label class="field">任务结束时间<input v-model="draft.endDate" type="date" :min="draft.startDate" required></label>
         <label class="field">报文模板<select v-model="draft.template"><option>专项介质测算报文模板 / v1.0</option></select></label>
       </div>
-      <button class="button preview-action" type="button" @click="calculatePreview">演示测算</button>
+      <div class="button-row preview-action">
+        <button v-if="engineer" class="ghost" type="button" @click="loadPlanInfo">从任务信息系统获取任务计划信息</button>
+        <button class="button" type="button" @click="calculatePreview">{{ engineer ? "数据测算" : "演示测算" }}</button>
+      </div>
+      <p v-if="imported" class="muted" role="status">已载入本地示例计划，可修改后保存。</p>
     </section>
     <section class="input-panel">
       <div class="panel-head"><h3>专项介质数据测算结果</h3><span class="chip" role="status">{{ preview ? "已测算 · 演示" : "未测算" }}</span></div>
