@@ -15,11 +15,10 @@ const nodes = computed(() => globalKeyNodes.value.filter(node =>
   (!node.scopeFlowIds?.length || node.scopeFlowIds.includes("all") || node.scopeFlowIds.includes(props.flowId)) &&
   (!node.gasTypes?.length || node.gasTypes.includes("all") || node.gasTypes.includes(currentUser.value.gasType))
 ));
-const modelOptions = [...new Set([props.draft.model, "任务编号九号", "任务编号十号", "任务编号货运型"].filter(Boolean))];
 const descriptions = {
-  fuel: "查看当前任务信息与对应介质的测算数据。",
+  fuel: "查看项目物料信息，按需登记采购、询价和到货工作。",
   mission: "查看当前任务的日历计划和已保存的工作记录。",
-  launch: "选择任务日、当天任务时间和任务型号，并保存当前任务的工作记录。"
+  launch: "选择派工日期和开始时间，生成工作项后可逐项指定负责人。"
 };
 const addingNote = ref(false);
 const noteTitle = ref("");
@@ -114,35 +113,33 @@ const visibleBars = computed(() => {
     return column ? [{ ...row, column }] : [];
   });
 });
-const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","model"],["任务类型","type"],["任务开始时间","start"],["任务结束时间","end"]];
+const fields = [["任务名称","name"],["任务代号","code"],["任务类型","type"],["任务开始时间","start"],["任务结束时间","end"]];
 </script>
 
 <template>
   <section class="panel fuel-role-summary">
     <div class="panel-head">
-      <div><h3>{{ flowId === "fuel" ? "任务信息与测算数据" : flowId === "launch" ? "任务日规划输入" : "任务工作流程自主规划" }}</h3><div class="muted">{{ descriptions[flowId] }}</div></div>
-      <span class="chip active">{{ currentUser.roleLabel }} / {{ gas }}</span>
+      <div><h3>{{ flowId === "fuel" ? "物料需求与筹措" : flowId === "launch" ? "派工安排" : "工作排期" }}</h3><div class="muted">{{ descriptions[flowId] }}</div></div>
+      <span class="chip active">{{ currentUser.roleLabel }} / 业务组 {{ gas?.slice(-1) }}</span>
     </div>
     <template v-if="flowId === 'fuel'">
       <div class="fuel-task-meta-grid">
         <div v-for="[label,key] in fields" :key="key" class="summary-line"><span>{{ label }}</span><strong>{{ draft[key] || "—" }}</strong></div>
       </div>
       <table v-table-layout class="fuel-report-table">
-        <thead><tr><th v-for="label in ['介质类型','任务场景','需求量','生产量','保障量','库存量']" :key="label">{{ label }}</th></tr></thead>
-        <tbody><tr><td>{{ gas }}</td><td>{{ draft.type }}</td><td v-for="i in 4" :key="i">{{ medium?.values[i-1] === '' ? '—' : medium?.values[i-1] ?? '—' }}</td></tr></tbody>
+        <thead><tr><th v-for="label in ['物料类别','业务场景','需求量','生产量','储备量','库存量']" :key="label">{{ label }}</th></tr></thead>
+        <tbody><tr><td>物料 {{ gas?.slice(-1) }}</td><td>{{ draft.type }}</td><td v-for="i in 4" :key="i">{{ medium?.values[i-1] === '' ? '—' : medium?.values[i-1] ?? '—' }}</td></tr></tbody>
       </table>
     </template>
     <template v-else>
       <div v-if="flowId === 'launch'" class="fuel-form-grid">
-        <label class="field">任务日<input type="date" v-model="draft.date"></label>
-        <label class="field">当天任务时间<input type="time" v-model="draft.time"></label>
-        <label class="field">任务型号
-          <select v-model="draft.model"><option value="">请选择型号</option><option v-for="model in modelOptions" :key="model">{{ model }}</option></select>
-        </label>
+        <label class="field">派工日期<input type="date" v-model="draft.date"></label>
+        <label class="field">开始时间<input type="time" v-model="draft.time"></label>
+
       </div>
     </template>
     <div class="button-row plan-actions">
-      <button type="button" class="button" :disabled="!readable" @click="schedule()">{{ flowId === "launch" ? "生成任务日规划" : "生成计划" }}</button>
+      <button type="button" class="button" :disabled="!readable" @click="schedule()">{{ flowId === "launch" ? "生成派工单" : "生成计划" }}</button>
       <button type="button" class="button" :disabled="!readable || !rows.length" @click="persist(rows, true)">确认调整</button>
       <button type="button" class="button" :disabled="!readable || !rows.length" @click="schedule(true)">智能重排</button>
       <button type="button" class="danger-ghost" :disabled="!readable" @click="clearRecord">清空计划</button>
@@ -171,7 +168,7 @@ const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","mo
     <span v-if="error" role="alert">{{ error }}</span>
   </section>
   <section v-if="flowId === 'launch'" class="panel">
-    <h3>{{ gas }}系统任务日工作安排</h3>
+    <h3>当日派工单</h3>
     <DailyWorkBoard v-if="plan?.rows.length" :date-label="plan.rows[0].date" :rows="dayRows" />
     <div v-else class="notice-card">{{ saved?.work || "暂无已保存的工作安排" }}</div>
   </section>
@@ -187,7 +184,7 @@ const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","mo
       <div v-if="!displayNodes.length" class="summary-line">暂无关键节点</div>
     </section>
     <section class="panel">
-      <div class="panel-head"><h3>{{ gas }}日历计划</h3><PlanningDateToolbar v-model:center="center" v-model:level="level" @today="center = today()" @reset="center = plan?.rows[0]?.date || initial; level = 2" /></div>
+      <div class="panel-head"><h3>工作日历</h3><PlanningDateToolbar v-model:center="center" v-model:level="level" @today="center = today()" @reset="center = plan?.rows[0]?.date || initial; level = 2" /></div>
       <div class="gantt-planner" :style="{ '--gantt-min-width': Math.max(760, span * 76) + 'px' }">
         <PlanningDateAxis :cells="days" @select="openNote" />
         <div class="gantt-body">

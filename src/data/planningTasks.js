@@ -66,3 +66,14 @@ export const workflowCards = [
     to: "/planning/custom"
   }
 ];
+
+
+export const businessFlowTitles = Object.freeze({
+  fuel: "物料筹措",
+  mission: "工作排期",
+  launch: "当日派工"
+});
+
+export function planningTitle(card, role) {
+  return role === "commander" ? businessFlowTitles[card.id] || card.title : card.title;
+}

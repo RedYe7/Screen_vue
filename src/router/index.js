@@ -13,13 +13,13 @@ import RulesView from "../views/RulesView.vue";
 import { usePlatformState } from "../composables/usePlatformState";
 
 import TaskSectionView from "../views/TaskSectionView.vue";
-import { planningTasks, workflowCards } from "../data/planningTasks";
+import { businessFlowTitles, planningTasks, workflowCards } from "../data/planningTasks";
 
-function resolveSection(to) {
+function resolveSection(to, role) {
   if (!planningTasks.value.some(task => task.id === to.params.taskId)) return { name: "planning" };
   const card = workflowCards.find(item => item.id === to.params.flowId);
   if (!card) return { name: "planning", query: { task: to.params.taskId } };
-  if (to.params.taskId === "existing") return { path: card.to, query: { task: "existing" } };
+  if (to.params.taskId === "existing" && !(role === "commander" && businessFlowTitles[card.id])) return { path: card.to, query: { task: "existing" } };
 }
 
 const router = createRouter({
@@ -53,9 +53,12 @@ router.beforeEach((to) => {
   if (!currentUser.value) {
     return { name: "login" };
   }
-  if (to.name === "task-section") return resolveSection(to) || true;
+  if (to.name === "task-section") return resolveSection(to, currentUser.value.role) || true;
   const legacyCard = workflowCards.find(card => card.to === to.path);
   if (legacyCard && to.query.task !== "existing") return { name: "planning", query: { flow: legacyCard.id } };
+  if (legacyCard && currentUser.value.role === "commander" && businessFlowTitles[legacyCard.id]) {
+    return { name: "task-section", params: { taskId: "existing", flowId: legacyCard.id }, replace: true };
+  }
   return true;
 });
 
