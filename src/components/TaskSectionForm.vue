@@ -1,4 +1,5 @@
 <script setup>
+import { usePlanningPageState } from "../composables/usePlanningPageState";
 import CommanderTaskPanels from "./CommanderTaskPanels.vue";
 import { computed, reactive, ref } from "vue";
 import { usePlatformState } from "../composables/usePlatformState";
@@ -9,9 +10,10 @@ const props = defineProps({
   flowId: { type: String, required: true }
 });
 const { currentUser, fuelPlanningPacket, showToast } = usePlatformState();
+const scopedState = usePlanningPageState();
 const receipt = computed(() => {
-  if (!props.commanderView || props.task.id !== "existing" || props.flowId !== "fuel") return null;
-  const packet = fuelPlanningPacket.value;
+  if (!props.commanderView || props.flowId !== "fuel") return null;
+  const packet = props.task.id === "existing" ? fuelPlanningPacket.value : scopedState.fuelPlanningPacket.value;
   if (packet.status !== "dispatched" || !packet.gasPackets?.[currentUser.value.gasType]?.dispatched) {
     return { received: false, rows: [] };
   }

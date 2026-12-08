@@ -1,4 +1,5 @@
 <script setup>
+import { businessQuantityPreview } from "../data/businessMeasurement";
 import { reactive, ref, watch } from "vue";
 import { addPlanningTask } from "../data/planningTasks";
 
@@ -13,13 +14,6 @@ const error = ref("");
 const columns = ["需求量", "生产量", "保障量", "库存量"];
 const media = ["介质A", "介质B", "介质C", "介质D"];
 
-// Two synthetic input rows per medium, in the same column order as the preview.
-const exampleBatches = [
-  [[1, 2, 3, 4], [2, 1, 0, 1]],
-  [[2, 1, 4, 3], [1, 0, 2, 1]],
-  [[3, 4, 1, 2], [0, 2, 1, 1]],
-  [[4, 3, 2, 1], [1, 1, 2, 0]]
-];
 const preview = ref(null);
 const taskForm = ref(null);
 const imported = ref(false);
@@ -39,9 +33,7 @@ watch(draft, () => {
 
 function calculatePreview() {
   if (!taskForm.value.reportValidity()) return;
-  preview.value = exampleBatches.map(batches =>
-    columns.map((_, column) => batches.reduce((sum, row) => sum + row[column], 0))
-  );
+  preview.value = businessQuantityPreview();
 }
 
 function confirmTask() {

@@ -4,6 +4,7 @@ import { planningTasks, planningTitle, workflowCards } from "../data/planningTas
 import { usePlatformState } from "../composables/usePlatformState";
 
 import TaskSectionForm from "../components/TaskSectionForm.vue";
+import FuelPlanningView from "./FuelPlanningView.vue";
 import LaunchDayPlanningView from "./LaunchDayPlanningView.vue";
 import GenericPlanningCalendarView from "./GenericPlanningCalendarView.vue";
 import { editableTaskFlows, provideTaskPlanningState } from "../composables/usePlanningPageState";
@@ -46,7 +47,8 @@ function save() {
     <strong>{{ task.name }} · {{ pageTitle }}</strong>
     <RouterLink :to="{ name: 'planning', query: { task: task.id } }">返回任务列表</RouterLink>
   </div>
-  <LaunchDayPlanningView v-if="engineerOverview && flowId === 'launch'" />
+  <FuelPlanningView v-if="currentUser?.role === 'engineer' && flowId === 'fuel'" />
+  <LaunchDayPlanningView v-else-if="engineerOverview && flowId === 'launch'" />
   <GenericPlanningCalendarView v-else-if="engineerOverview || usesCalendar" :flow-id="flowId" />
   <div v-else :class="commanderView ? 'fuel-page-stack' : 'task-section'">
     <div class="topbar">
@@ -61,7 +63,7 @@ function save() {
       <strong>{{ record.name || record.title }}</strong><span>{{ record.timeRange || [record.startDate, record.endDate].filter(Boolean).join(" 至 ") }}</span>
     </div>
   </details>
-  <details v-if="!engineerOverview && (!commanderView || hadSavedNote)" class="panel">
+  <details v-if="currentUser?.role !== 'engineer' && (!commanderView || hadSavedNote)" class="panel">
     <summary>专项记录</summary>
     <form @submit.prevent="save">
       <label class="field">专项记录<textarea v-model="note" class="task-note" rows="6"></textarea></label>

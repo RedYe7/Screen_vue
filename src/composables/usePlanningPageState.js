@@ -17,6 +17,30 @@ export function provideTaskPlanningState(task, flowId) {
     endDate: task.endDate || task.startDate || fuelPlanningToday
   });
   if (task.template) fuelPacket.taskInfo.messageTemplate = task.template;
+  const taskPreset = { ...fuelPacket.taskInfo };
+  const packetKey = `screen-vue-task-report:${task.id}`;
+  const stored = flowId === "fuel" && localStorage.getItem(packetKey);
+  if (flowId === "fuel" && !stored && task.id !== "existing") {
+    const draft = JSON.parse(localStorage.getItem(`screen-vue-section-draft:${task.id}:fuel`) || "null");
+    if (draft) {
+      for (const [key, field] of Object.entries({ name: "taskName", code: "taskCode", model: "rocketModel", type: "taskType", start: "startDate", end: "endDate", template: "messageTemplate" })) {
+        if (draft[key]) fuelPacket.taskInfo[field] = draft[key];
+      }
+      if (draft.media?.some(row => row.values?.some(value => value !== "" && value != null))) {
+        fuelPacket.status = "measured";
+        fuelPacket.reportRows = draft.media.map((row, index) => {
+          const gasType = Object.keys(fuelPacket.gasPackets)[index];
+          const [demand, production, guarantee, stock] = row.values;
+          return { id: gasType, gasType, gasLabel: row.name, scene: fuelPacket.taskInfo.taskType, demand, production, guarantee, stock };
+        });
+      }
+    }
+  }
+  const fuelPlanningPacket = ref(stored ? JSON.parse(stored) : fuelPacket);
+  function saveFuelPlanningPacket(next) {
+    localStorage.setItem(packetKey, JSON.stringify(next));
+    fuelPlanningPacket.value = next;
+  }
   const packets = createGenericPlanningPacket();
   const storageKey = (flow, gas) => `screen-vue-task-calendar:${task.id}:${flow}:${gas}`;
   for (const flow of Object.keys(packets)) {
@@ -36,6 +60,6 @@ export function provideTaskPlanningState(task, flowId) {
   }
   provide(planningPageKey, {
     currentUser, catalog, globalKeyNodes, fuelPlanningToday, showToast,
-    fuelPlanningPacket: ref(fuelPacket), genericPlanningPackets, saveGenericFlowCalendar
+    taskPreset, fuelPlanningPacket, saveFuelPlanningPacket, genericPlanningPackets, saveGenericFlowCalendar
   });
 }

@@ -1,4 +1,5 @@
 ﻿<script setup>
+import { businessQuantityPreview } from "../data/businessMeasurement";
 import PlanningDateAxis from "../components/PlanningDateAxis.vue";
 import PlanningDateToolbar from "../components/PlanningDateToolbar.vue";
 import { ganttZoomLevels } from "../data/ganttZoomLevels";
@@ -6,6 +7,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { usePlanningPageState } from "../composables/usePlanningPageState";
 
 const {
+  taskPreset,
   currentUser,
   fuelPlanningPacket,
   genericPlanningPackets,
@@ -56,6 +58,8 @@ const templateOptions = [
   "特燃特气测算报文模板 / v2.0",
   "综合测算报文模板 / v3.0"
 ];
+
+const availableTemplates = computed(() => [...new Set([...templateOptions, engineerForm.messageTemplate].filter(Boolean))]);
 
 const systemPreset = {
   taskName: "长征九号单次特燃特气任务",
@@ -403,7 +407,7 @@ watch(
     const end = parseIsoParts(info.endDate || start.iso);
     engineerForm.taskName = info.taskName;
     engineerForm.taskCode = info.taskCode || engineerForm.taskCode;
-    engineerForm.rocketModel = info.rocketModel || engineerForm.rocketModel;
+    engineerForm.rocketModel = info.rocketModel || (taskPreset ? "" : engineerForm.rocketModel);
     engineerForm.taskType = info.taskType || engineerForm.taskType;
     engineerForm.startYear = start.year;
     engineerForm.startMonth = start.month;
@@ -2124,19 +2128,20 @@ function ignoreConflictAndApply() {
 }
 
 function applySystemFetch() {
-  const start = parseIsoParts(systemPreset.startDate);
-  const end = parseIsoParts(systemPreset.endDate);
-  engineerForm.taskName = systemPreset.taskName;
-  engineerForm.taskCode = systemPreset.taskCode;
-  engineerForm.rocketModel = systemPreset.rocketModel;
-  engineerForm.taskType = systemPreset.taskType;
+  const preset = taskPreset || systemPreset;
+  const start = parseIsoParts(preset.startDate);
+  const end = parseIsoParts(preset.endDate);
+  engineerForm.taskName = preset.taskName;
+  engineerForm.taskCode = preset.taskCode;
+  engineerForm.rocketModel = preset.rocketModel;
+  engineerForm.taskType = preset.taskType;
   engineerForm.startYear = start.year;
   engineerForm.startMonth = start.month;
   engineerForm.startDay = start.day;
   engineerForm.endYear = end.year;
   engineerForm.endMonth = end.month;
   engineerForm.endDay = end.day;
-  engineerForm.messageTemplate = systemPreset.messageTemplate;
+  engineerForm.messageTemplate = preset.messageTemplate;
   showToast("已从智慧发射场系统获取任务计划信息。");
 }
 
@@ -2169,7 +2174,10 @@ function generateMeasurement() {
     临时保障任务: 0.84
   };
 
-  const rows = Object.entries(gasBase).map(([gasType, baseValue], gasIndex) => {
+  const rows = taskPreset ? businessQuantityPreview().map(([demand, production, guarantee, stock], index) => {
+    const gasType = Object.keys(gasLabelMap)[index];
+    return { id: gasType, gasType, gasLabel: gasLabelMap[gasType], scene: engineerForm.taskType, demand, production, guarantee, stock };
+  }) : Object.entries(gasBase).map(([gasType, baseValue], gasIndex) => {
     const factor = scenarioFactor[engineerForm.taskType] || 1;
     const demand = Math.round(baseValue * factor + gasIndex * 6);
     const production = Math.round(demand * 0.87);
@@ -2811,7 +2819,7 @@ function openGanttWorkDetail(work) {
             <label class="field">
               <span>报文模板</span>
               <select v-model="engineerForm.messageTemplate">
-                <option v-for="item in templateOptions" :key="item" :value="item">{{ item }}</option>
+                <option v-for="item in availableTemplates" :key="item" :value="item">{{ item }}</option>
               </select>
             </label>
           </div>
