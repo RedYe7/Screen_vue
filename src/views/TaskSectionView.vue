@@ -15,9 +15,13 @@ provideTaskPlanningState(task, props.flowId);
 const usesCalendar = editableTaskFlows.has(props.flowId);
 const storageKey = `screen-vue-task-note:${props.taskId}:${props.flowId}`;
 const note = ref(localStorage.getItem(storageKey) || "");
+const hadSavedNote = Boolean(note.value);
 const { currentUser, showToast } = usePlatformState();
 
 const engineerOverview = computed(() => currentUser.value?.role === "engineer" && props.flowId !== "fuel");
+
+const commanderView = computed(() => currentUser.value?.role === "commander" && props.flowId !== "fuel");
+const pageTitle = computed(() => commanderView.value && props.flowId === "mission" ? "任务工作流程自主规划" : section.title);
 
 function save() {
   try {
@@ -36,13 +40,14 @@ function save() {
   </div>
   <LaunchDayPlanningView v-if="engineerOverview && flowId === 'launch'" />
   <GenericPlanningCalendarView v-else-if="engineerOverview || usesCalendar" :flow-id="flowId" />
-  <div v-else class="task-section">
+  <div v-else :class="commanderView ? 'fuel-page-stack' : 'task-section'">
     <div class="topbar">
-      <div><h1>{{ section.title }}</h1><div class="muted">当前身份：{{ currentUser?.roleLabel }}</div></div>
+      <div><h1>{{ pageTitle }}</h1>
+        <div class="muted">当前身份：{{ currentUser?.roleLabel }}<template v-if="commanderView"> / 介质类型：{{ currentUser.gasTypeLabel }}</template></div></div>
     </div>
-    <TaskSectionForm :task="task" :flow-id="flowId" />
+    <TaskSectionForm :commander-view="commanderView" :task="task" :flow-id="flowId" />
   </div>
-  <details v-if="!engineerOverview" class="panel">
+  <details v-if="!engineerOverview && (!commanderView || hadSavedNote)" class="panel">
     <summary>专项记录</summary>
     <form @submit.prevent="save">
       <label class="field">专项记录<textarea v-model="note" class="task-note" rows="6"></textarea></label>

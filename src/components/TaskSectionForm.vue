@@ -3,6 +3,7 @@ import { reactive, ref } from "vue";
 import { usePlatformState } from "../composables/usePlatformState";
 
 const props = defineProps({
+  commanderView: Boolean,
   task: { type: Object, required: true },
   flowId: { type: String, required: true }
 });
@@ -46,9 +47,9 @@ function saveDraft() {
 </script>
 
 <template>
-  <form class="panel fuel-measure-layout manual-section" @submit.prevent="saveDraft">
-    <section class="fuel-input-card">
-      <div class="panel-head"><h3>{{ flowId === "launch" ? "任务日规划输入" : flowId === "mission" ? "任务工作信息" : "任务信息输入" }}</h3><span class="chip active">{{ currentUser?.roleLabel }}</span></div>
+  <form :class="commanderView ? 'fuel-page-stack' : 'panel fuel-measure-layout manual-section'" @submit.prevent="saveDraft">
+    <section :class="commanderView ? 'panel' : 'fuel-input-card'">
+      <div class="panel-head"><h3>{{ flowId === "launch" ? "任务日规划输入" : flowId === "mission" ? (commanderView ? "任务工作流程自主规划" : "任务工作信息") : "任务信息输入" }}</h3><span class="chip active">{{ currentUser?.roleLabel }}<template v-if="commanderView"> / {{ currentUser.gasTypeLabel }}</template></span></div>
       <div class="fuel-form-grid">
         <label class="field">任务名称<input required v-model.trim="draft.name"></label>
         <label class="field">任务代号<input required v-model.trim="draft.code"></label>
@@ -81,8 +82,8 @@ function saveDraft() {
         </tr></tbody>
       </table>
     </section>
-    <section v-else class="fuel-result-card">
-      <div class="panel-head"><h3>{{ flowId === "launch" ? "任务日工作安排" : "任务工作安排" }}</h3></div>
+    <section v-else :class="commanderView ? 'panel' : 'fuel-result-card'">
+      <div class="panel-head"><h3><template v-if="commanderView">{{ currentUser.gasTypeLabel }}系统</template>{{ flowId === "launch" ? "任务日工作安排" : "任务工作安排" }}</h3></div>
       <label class="field">{{ flowId === "launch" ? "任务日工作安排" : "工作内容" }}<textarea v-model="draft.work" rows="4"></textarea></label>
     </section>
 
