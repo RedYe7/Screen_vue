@@ -107,12 +107,26 @@ const days = computed(() => Array.from({ length: span.value }, (_, index) => {
     leftPercent: index * 100 / span.value, widthPercent: 100 / span.value
   };
 }));
-const visibleBars = computed(() => {
+const planTitle = computed(() => {
+  const taskName = displayedInfo.value.name || props.draft.name;
+  return taskName + " · " + (props.flowId === "fuel" ? "物料筹措计划" : "工作排期计划");
+});
+const calendarPlan = computed(() => {
   const entries = plan.value?.rows || (props.saved?.work ? [{ id: "record", date: props.saved.start, title: props.saved.work }] : []);
-  return entries.flatMap(row => {
-    const column = days.value.find(day => day.dateIso === row.date);
-    return column ? [{ ...row, column }] : [];
-  });
+  const byDate = new Map();
+  for (const entry of entries) {
+    if (!entry.date) continue;
+    if (!byDate.has(entry.date)) byDate.set(entry.date, []);
+    byDate.get(entry.date).push(entry);
+  }
+  const dates = [...byDate.keys()].sort();
+  const columns = days.value.filter(day => day.dateIso >= dates[0] && day.dateIso <= dates[dates.length - 1]);
+  if (!columns.length) return null;
+  return {
+    left: columns[0].leftPercent,
+    width: 100 * columns.length / span.value,
+    columns: columns.map(day => ({ date: day.dateIso, work: byDate.get(day.dateIso) || [] }))
+  };
 });
 const fields = [["任务名称","name"],["任务代号","code"],["任务类型","type"],["任务开始时间","start"],["任务结束时间","end"]];
 </script>
@@ -198,16 +212,21 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
       <div class="gantt-planner" :style="{ '--gantt-min-width': Math.max(760, span * 76) + 'px' }">
         <PlanningDateAxis :cells="days" @select="openNote" />
         <div class="gantt-body">
-          <div v-for="row in visibleBars" :key="row.id" class="gantt-row">
-            <div class="gantt-row-track" style="min-height: 58px">
+          <div v-if="calendarPlan" class="gantt-row">
+            <div class="gantt-row-track business-track">
               <span v-for="cell in days" :key="cell.dateIso" class="gantt-track-cell" :class="{ weekend: cell.isWeekend, today: cell.isToday }" :style="{ left: cell.leftPercent + '%', width: cell.widthPercent + '%' }"></span>
-              <div class="gantt-plan-range-bg" :style="{ left: row.column.leftPercent + '%', width: row.column.widthPercent + '%' }" :title="row.title">
-                <span class="gantt-range-label">{{ row.title }}</span>
-                <span class="gantt-work-day-segment business-assignee" :class="{ procurement: flowId === 'fuel' }">{{ row.owner || '待分配' }}</span>
+              <div class="gantt-plan-range-bg business-plan" :style="{ marginLeft: calendarPlan.left + '%', width: calendarPlan.width + '%' }">
+                <strong class="gantt-range-label" :title="planTitle">{{ planTitle }}</strong>
+                <div class="work-columns" :style="{ gridTemplateColumns: 'repeat(' + calendarPlan.columns.length + ', minmax(0, 1fr))' }">
+                  <div v-for="column in calendarPlan.columns" :key="column.date" class="work-stack">
+                    <span v-for="item in column.work" :key="item.id" class="gantt-work-day-segment business-work" :class="{ procurement: flowId === 'fuel' }"
+                      :title="[column.date, item.title, item.owner || '待分配'].join(' · ')">{{ item.title }}</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-          <div v-if="!visibleBars.length" class="notice-card">当前日期范围内没有计划。</div>
+          <div v-else class="notice-card">当前日期范围内没有计划。</div>
         </div>
       </div>
     </section>
@@ -216,8 +235,13 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
 
 <style scoped>
 .schedule-entry { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: .8rem 0; }
-.business-assignee { left: 0; bottom: 0; width: 100%; height: 1.2rem; background: #f7ec5d; }
-.business-assignee.procurement { background: #81dcf5; }
+.business-track { padding-block: 8px; }
+.business-plan { position: relative; inset: auto; box-sizing: border-box; padding: 3px 0; }
+.business-plan .gantt-range-label { position: static; display: block; margin: 0 4px 3px; text-align: center; }
+.work-columns { display: grid; }
+.work-stack { display: grid; align-content: start; gap: 2px; min-width: 0; }
+.business-plan .business-work { position: static; display: block; min-width: 0; height: auto; min-height: 20px; padding-inline: 3px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #f7ec5d; }
+.business-plan .business-work.procurement { background: #81dcf5; }
 .plan-actions { margin-top: 1rem; }
 .work-editor { margin: 1rem 0; }
 .panel-head { flex-wrap: wrap; }
