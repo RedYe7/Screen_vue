@@ -199,7 +199,11 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
     <section class="panel"><div class="panel-head"><h3>智能流程辅助管理配置项</h3>
         <button class="ghost" type="button" :disabled="!readable" @click="openNote()">新增关键节点</button></div>
       <TaskNodeDialog v-if="addingNote" :initial-date="noteDate" :initial-node="initialNode" :nodes="displayNodes" :save="saveNote" :remove="node => updateRecord('deleteNote', node)" :error="error" @close="addingNote = false" />
-      <div v-for="node in displayNodes" :key="node.id" class="summary-line"><div>{{ node.title }}<small v-if="node.description" class="node-description">{{ node.description }}</small></div><strong>{{ node.dateIso }}</strong></div>
+      <button v-for="node in displayNodes" :key="node.id" type="button" class="summary-line node-entry"
+        aria-haspopup="dialog" @click="openNote(node.dateIso, node)">
+        <span>{{ node.title }}<small v-if="node.description" class="node-description">{{ node.description }}</small></span>
+        <strong>{{ node.dateIso }}</strong>
+      </button>
       <div v-if="!displayNodes.length" class="summary-line">暂无关键节点</div>
     </section>
     <section class="panel">
@@ -229,6 +233,8 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
 </template>
 
 <style scoped>
+.node-entry { width: 100%; text-align: left; cursor: pointer; }
+.node-entry:hover, .node-entry:focus-visible { border-color: #68caec; }
 .node-description { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 .schedule-entry { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: .8rem 0; }
 .business-track { padding-block: 8px; }
