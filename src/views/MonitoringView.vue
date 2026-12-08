@@ -629,6 +629,7 @@ const scheduleKeyNodeForm = reactive({
 });
 
 const ganttScroller = ref(null);
+const previousGanttView = ref(null);
 const ganttWindowCenter = ref("");
 // Keep date columns on both sides so scrolling can continue past the current window.
 const ganttBufferDays = computed(() => monitorGanttZoomConfig.value.days === 1 ? 0 : Math.max(7, Math.ceil(monitorGanttZoomConfig.value.days / 3)));
@@ -3689,10 +3690,12 @@ function zoomMonitorGanttAroundDate(direction, focusDate) {
   refreshMonitorGanttView();
 }
 
-function zoomMonitorGantt(direction) {
+function zoomMonitorGantt(direction, focusDate = "") {
   resetMonitorGanttInteractionState();
   const oldLevel = Number.isFinite(Number(monitorGanttZoomLevel.value)) ? Number(monitorGanttZoomLevel.value) : 2;
   const next = Math.max(0, Math.min(monitorGanttZoomLevels.length - 1, oldLevel + direction));
+  if (next === monitorGanttZoomLevels.length - 1) rememberGanttView();
+  if (focusDate) monitorGanttCenterDate.value = focusDate;
   monitorGanttZoomLevel.value = next;
   if (!monitorGanttCenterDate.value) {
     monitorGanttCenterDate.value = getDefaultMonitorGanttCenterDate();
@@ -3707,10 +3710,7 @@ function handleMonitorGanttWheelZoom(event) {
   event.preventDefault();
   event.stopPropagation();
   const focusDate = getMonitorGanttDateFromPointer(event);
-  if (focusDate) {
-    monitorGanttCenterDate.value = focusDate;
-  }
-  zoomMonitorGantt(event.deltaY < 0 ? 1 : -1);
+  zoomMonitorGantt(event.deltaY < 0 ? 1 : -1, focusDate);
 }
 
 function setMonitorGanttToday() {
@@ -4228,8 +4228,42 @@ function setGasFilter(gasType) {
   state.selectedCompareHistoryId = "";
 }
 
+function rememberGanttView() {
+  const scroller = ganttScroller.value;
+  if (!scroller || isSingleDayMonitorGantt.value) return;
+  const verticalOffsets = [];
+  for (let node = scroller.parentElement; node; node = node.parentElement) {
+    if (node.scrollHeight > node.clientHeight) verticalOffsets.push([node, node.scrollTop]);
+  }
+  previousGanttView.value = {
+    zoom: monitorGanttZoomLevel.value,
+    center: monitorGanttCenterDate.value,
+    windowCenter: ganttWindowCenter.value,
+    left: scroller.scrollLeft,
+    expanded: [...expandedSchedulePlans],
+    verticalOffsets
+  };
+}
+
+async function returnToGanttView() {
+  const view = previousGanttView.value;
+  if (!view) return;
+  previousGanttView.value = null;
+  expandedSchedulePlans.clear();
+  view.expanded.forEach(id => expandedSchedulePlans.add(id));
+  setMonitorGanttZoomLevel(view.zoom, view.center);
+  await nextTick(); // The zoom change mounts and centers a new scroller.
+  ganttWindowCenter.value = view.windowCenter;
+  await nextTick();
+  if (ganttScroller.value) ganttScroller.value.scrollLeft = view.left;
+  for (const [node, top] of view.verticalOffsets) {
+    if (node.isConnected) node.scrollTop = top;
+  }
+}
+
 function showMonitorGanttSingleDay(dateIso) {
   if (!dateIso) return;
+  rememberGanttView();
   resetMonitorGanttInteractionState();
   monitorGanttCenterDate.value = dateIso;
   monitorGanttZoomLevel.value = monitorGanttZoomLevels.length - 1;
@@ -4906,7 +4940,10 @@ function handleEvidenceUpload(event, workId, key) {
               <h3>当天工作</h3>
               <small>{{ formatDisplayDate(monitorGanttVisibleRange.startDate) }} · {{ monitorGanttSingleDayWorks.length }} 项</small>
             </div>
-            <button class="button small" type="button" @click="openMonitorGanttAddWork">新增工作</button>
+            <div class="button-row">
+              <button v-if="previousGanttView" class="ghost small" type="button" @click="returnToGanttView">返回上一视图</button>
+              <button class="button small" type="button" @click="openMonitorGanttAddWork">新增工作</button>
+            </div>
           </header>
           <p class="agenda-weather">{{ buildWeatherInfo(monitorGanttVisibleRange.startDate) }}</p>
 
