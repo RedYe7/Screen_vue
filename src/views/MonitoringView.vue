@@ -4680,6 +4680,7 @@ function handleEvidenceUpload(event, workId, key) {
         v-else-if="filteredNormalizedPlans.length || isSingleDayMonitorGantt"
         :key="`monitor-gantt-shell-${monitorGanttRenderKey}-${monitorGanttZoomLevel}`"
         class="monitor-gantt-shell"
+        :class="{ 'single-day-split': isSingleDayMonitorGantt }"
         @wheel="handleMonitorGanttWheelZoom"
       >
         <div class="monitor-gantt-toolbar">
@@ -5904,6 +5905,35 @@ function handleEvidenceUpload(event, workId, key) {
 @media (max-width: 720px) { .schedule-board { grid-template-columns: 1fr; } }
 
 .schedule-tree { --tree-width: clamp(9rem, 22vw, 19rem); }
+
+.single-day-split {
+  grid-template-columns: minmax(20rem, 3fr) minmax(22rem, 2fr);
+  align-items: start;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.single-day-split > .monitor-gantt-toolbar { grid-column: 1 / -1; }
+.single-day-split > .schedule-tree {
+  min-width: 0;
+  --tree-width: clamp(9rem, 15vw, 15rem);
+}
+.single-day-split .schedule-tree-line {
+  grid-template-columns: var(--tree-width) minmax(0, 1fr);
+  min-width: 0;
+}
+.single-day-split .schedule-tree-line .monitor-gantt-axis,
+.single-day-split .schedule-tree-line .monitor-gantt-row-track { min-width: 0; }
+.single-day-split .monitor-gantt-single-day { min-width: 0; padding: 1rem; }
+.single-day-split .monitor-gantt-single-head { flex-wrap: wrap; }
+.single-day-split .monitoring-day-head-actions { justify-content: flex-start; }
+.single-day-split .monitor-day-timeline { padding-left: 0; }
+.single-day-split .monitor-day-timeline::before,
+.single-day-split .monitor-day-scale { display: none; }
+.single-day-split .monitor-day-timeline-item { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.single-day-split .monitor-day-axis-time { position: static; display: flex; gap: .5rem; }
+.single-day-split .monitor-day-axis-dot { display: none; }
+.single-day-split .monitor-day-card-head { flex-wrap: wrap; }
 .schedule-tree-line {
   display: grid;
   grid-template-columns: var(--tree-width) minmax(var(--monitor-gantt-min-width), 1fr);
