@@ -1,5 +1,5 @@
 ﻿<script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { usePlatformState } from "../composables/usePlatformState";
 
@@ -3513,7 +3513,9 @@ function ganttScrollMetrics(scroller) {
   return dayWidth > 0 && viewportWidth > 0 ? { dayWidth, viewportWidth } : null;
 }
 
+let ganttScrollIdleTimer;
 function centerGanttScroller() {
+  clearTimeout(ganttScrollIdleTimer);
   ensureMonitorGanttCenterDate();
   ganttWindowCenter.value = monitorGanttCenterDate.value;
   const scroller = ganttScroller.value;
@@ -3536,11 +3538,26 @@ function continueGanttScroll(event) {
   const middle = Math.floor((left + viewportWidth / 2) / dayWidth);
   monitorGanttCenterDate.value = addDays(monitorGanttVisibleRange.value.startDate, middle);
 
+  // Native scrollend waits for the scrollbar thumb or touch gesture to be released.
+  if (!("onscrollend" in scroller)) {
+    clearTimeout(ganttScrollIdleTimer);
+    ganttScrollIdleTimer = setTimeout(() => settleGanttScroll(scroller), 180);
+  }
+}
+
+async function settleGanttScroll(scroller) {
+  if (scroller !== ganttScroller.value || !ganttBufferDays.value || dragState.active) return;
+  const metrics = ganttScrollMetrics(scroller);
+  if (!metrics) return;
+  const { dayWidth } = metrics;
+  const left = scroller.scrollLeft;
   const remaining = scroller.scrollWidth - scroller.clientWidth - left;
   const shift = left < dayWidth ? -ganttBufferDays.value : remaining < dayWidth ? ganttBufferDays.value : 0;
   if (shift) {
     ganttWindowCenter.value = addDays(ganttWindowCenter.value, shift);
-    scroller.scrollLeft = left - shift * dayWidth;
+    // Commit the new dates and compensate their pixel offset before the next paint.
+    await nextTick();
+    if (scroller === ganttScroller.value) scroller.scrollLeft = left - shift * dayWidth;
   }
 }
 
@@ -4200,6 +4217,7 @@ function optimizeScheduleReorder() {
 window.addEventListener("blur", resetMonitorGanttInteractionState);
 
 onBeforeUnmount(() => {
+  clearTimeout(ganttScrollIdleTimer);
   window.removeEventListener("blur", resetMonitorGanttInteractionState);
   detachPointerDrag();
 });
@@ -4763,6 +4781,7 @@ function handleEvidenceUpload(event, workId, key) {
           class="monitor-gantt-planner schedule-tree"
           :class="{ 'continuous-gantt': ganttBufferDays }"
           @scroll.passive="continueGanttScroll"
+          @scrollend.self="settleGanttScroll($event.currentTarget)"
           :style="{ '--range-days': monitorGanttVisibleRange.visibleDays, '--zoom-days': monitorGanttZoomConfig.days, '--monitor-gantt-min-width': monitorGanttAxisUnit === 'day' ? `${Math.max(760, monitorGanttVisibleRange.visibleDays * 76)}px` : '960px' }"
         >
           <div class="schedule-tree-line schedule-tree-header">
