@@ -3,6 +3,7 @@ import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { usePlatformState } from "../composables/usePlatformState";
 
+import TaskPlanDrawer from "../components/TaskPlanDrawer.vue";
 import TaskCreateDialog from "../components/TaskCreateDialog.vue";
 import TaskFlowNav from "../components/TaskFlowNav.vue";
 import NewTaskForm from "../components/NewTaskForm.vue";
@@ -11,6 +12,7 @@ import { planningTasks, workflowCards } from "../data/planningTasks";
 const router = useRouter();
 const route = useRoute();
 const creatingTask = ref(false);
+const editingTask = ref(null);
 const expandedTask = computed(() => route.query.task || "");
 const requestedFlow = computed(() => workflowCards.find(card => card.id === route.query.flow));
 
@@ -275,6 +277,7 @@ function describeNodeScope(node) {
             <td>{{ task.code }}</td>
             <th scope="row">{{ task.name }}</th>
             <td>
+              <button type="button" class="ghost small task-edit" aria-haspopup="dialog" @click.stop="editingTask = task">编辑</button>
               <button :id="`task-toggle-${task.id}`" type="button" class="ghost small" :aria-expanded="requestedFlow ? undefined : expandedTask === task.id"
                 @click.stop="selectTask(task)">
                 {{ requestedFlow ? "进入专项" : expandedTask === task.id ? "收起" : "展开" }}
@@ -301,6 +304,9 @@ function describeNodeScope(node) {
         </aside>
       </div>
     </section>
+
+    <TaskPlanDrawer v-if="editingTask" :task="editingTask" @close="editingTask = null"
+      @open-flow="card => openFlow(editingTask, card)" />
 
     <section class="panel global-key-node-entry">
       <div class="panel-head">
@@ -476,7 +482,8 @@ function describeNodeScope(node) {
   border-collapse: collapse;
 }
 .task-table .code-column { width: 26%; }
-.task-table .action-column { width: 6rem; }
+#app .task-table .action-column { width: 13rem; }
+.task-summary .task-edit { margin-right: .4rem; }
 .task-table th, .task-table td {
   text-align: left;
   padding: 10px 12px;
