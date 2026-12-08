@@ -23,8 +23,10 @@ const descriptions = {
   launch: "选择派工日期和开始时间，生成工作项后可逐项指定负责人。"
 };
 const addingNote = ref(false);
+const initialNode = ref(null);
 const noteDate = ref("");
-function openNote(date) {
+function openNote(date, node = null) {
+  initialNode.value = node;
   noteDate.value = date || center.value || today();
   addingNote.value = true;
 }
@@ -34,7 +36,7 @@ function saveNote(entry) {
 function clearRecord() {
   if (window.confirm("清空本任务当前专项的排程和手工记录？日期备注会保留。")) props.updateRecord("clear");
 }
-const displayNodes = computed(() => [...nodes.value, ...(props.saved?.dateNotes || [])]);
+const displayNodes = computed(() => [...nodes.value.map(node => ({ ...node, isGlobal: true })), ...(props.saved?.dateNotes || [])]);
 const today = () => new Date().toLocaleDateString("sv-SE");
 const initial = props.draft.start || today();
 const center = ref(initial);
@@ -196,7 +198,7 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
   <template v-else>
     <section class="panel"><div class="panel-head"><h3>智能流程辅助管理配置项</h3>
         <button class="ghost" type="button" :disabled="!readable" @click="openNote()">新增关键节点</button></div>
-      <TaskNodeDialog v-if="addingNote" :initial-date="noteDate" :nodes="displayNodes" :save="saveNote" :error="error" @close="addingNote = false" />
+      <TaskNodeDialog v-if="addingNote" :initial-date="noteDate" :initial-node="initialNode" :nodes="displayNodes" :save="saveNote" :error="error" @close="addingNote = false" />
       <div v-for="node in displayNodes" :key="node.id" class="summary-line"><div>{{ node.title }}<small v-if="node.description" class="node-description">{{ node.description }}</small></div><strong>{{ node.dateIso }}</strong></div>
       <div v-if="!displayNodes.length" class="summary-line">暂无关键节点</div>
     </section>

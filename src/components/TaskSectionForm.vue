@@ -9,7 +9,7 @@ const props = defineProps({
   task: { type: Object, required: true },
   flowId: { type: String, required: true }
 });
-const { currentUser, fuelPlanningPacket, showToast } = usePlatformState();
+const { currentUser, fuelPlanningPacket, globalKeyNodes, saveGlobalKeyNode, showToast } = usePlatformState();
 const scopedState = usePlanningPageState();
 const receipt = computed(() => {
   if (!props.commanderView || props.flowId !== "fuel") return null;
@@ -52,6 +52,15 @@ try {
 function updateCommanderRecord(action, entry) {
   if (!readable) return;
   try {
+    if (action === "note") {
+      const shared = globalKeyNodes.value.find(node => node.id === entry.id);
+      if (shared) {
+        saveGlobalKeyNode({ ...shared, title: entry.title, description: entry.description });
+        error.value = "";
+        showToast("全局关键节点已更新");
+        return true;
+      }
+    }
     const record = JSON.parse(localStorage.getItem(storageKey) || initialSnapshot);
     if (action === "businessPlan") {
       record.businessPlans = { ...record.businessPlans, [currentUser.value.gasType]: entry };
@@ -59,7 +68,11 @@ function updateCommanderRecord(action, entry) {
       if (props.flowId === "launch") Object.assign(record, { date: draft.date, time: draft.time, model: draft.model });
       if (props.flowId === "mission") record.start = draft.start;
     } else if (action === "note") {
-      record.dateNotes = [...(record.dateNotes || []), entry];
+      const notes = record.dateNotes || [];
+      const index = notes.findIndex(node => node.id === entry.id);
+      if (index < 0) notes.push(entry);
+      else notes[index] = { ...notes[index], title: entry.title, description: entry.description };
+      record.dateNotes = notes;
     } else if (action === "clear") {
       if (record.businessPlans) delete record.businessPlans[currentUser.value.gasType];
       record.work = "";
