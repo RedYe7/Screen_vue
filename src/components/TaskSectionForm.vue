@@ -19,6 +19,7 @@ const draft = reactive({
   media: ["介质A", "介质B", "介质C", "介质D"].map(name => ({ name, values: quantities.map(() => "") })),
   work: ""
 });
+const initialSnapshot = JSON.stringify(draft);
 const savedDraft = ref(null);
 const error = ref("");
 let readable = true;
@@ -31,6 +32,36 @@ try {
 } catch {
   readable = false;
   error.value = "无法读取已保存的表单，请检查浏览器存储后刷新。";
+}
+
+function updateCommanderRecord(action, entry) {
+  if (!readable) return;
+  try {
+    const record = JSON.parse(localStorage.getItem(storageKey) || initialSnapshot);
+    if (action === "note") {
+      record.dateNotes = [...(record.dateNotes || []), entry];
+    } else if (action === "clear") {
+      record.work = "";
+      record.confirmedBy = "";
+      if (props.flowId === "launch") {
+        Object.assign(record, { date: props.task.startDate || "", time: "", model: props.task.model || "" });
+      }
+    } else {
+      record.work = draft.work;
+      if (props.flowId === "launch") Object.assign(record, { date: draft.date, time: draft.time, model: draft.model });
+      if (props.flowId === "mission") record.start = draft.start;
+      record.confirmedBy = action === "confirm" ? currentUser.value.roleLabel : "";
+    }
+    localStorage.setItem(storageKey, JSON.stringify(record));
+    savedDraft.value = record;
+    if (action !== "note") Object.assign(draft, record);
+    error.value = "";
+    showToast(action === "clear" ? "手工记录已清空" : "已保存");
+    return true;
+  } catch {
+    error.value = "保存失败，请检查浏览器存储后重试。";
+    return false;
+  }
 }
 
 function saveDraft() {
@@ -48,7 +79,7 @@ function saveDraft() {
 </script>
 
 <template>
-  <CommanderTaskPanels v-if="commanderView" :flow-id="flowId" :draft="draft" :saved="savedDraft" :readable="readable" :error="error" @save="saveDraft" />
+  <CommanderTaskPanels v-if="commanderView" :flow-id="flowId" :draft="draft" :saved="savedDraft" :readable="readable" :error="error" :update-record="updateCommanderRecord" />
   <template v-else>
   <form class="panel fuel-measure-layout manual-section" @submit.prevent="saveDraft">
     <section class="fuel-input-card">

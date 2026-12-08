@@ -2,8 +2,8 @@
 import { computed, ref } from "vue";
 import { usePlanningPageState } from "../composables/usePlanningPageState";
 
-const props = defineProps(["flowId", "draft", "saved", "error", "readable"]);
-defineEmits(["save"]);
+const props = defineProps(["flowId", "draft", "saved", "error", "readable", "updateRecord"]);
+
 const { currentUser, globalKeyNodes } = usePlanningPageState();
 const gas = computed(() => currentUser.value.gasTypeLabel);
 const medium = computed(() => props.draft.media.find(row => row.name === gas.value));
@@ -17,9 +17,23 @@ const descriptions = {
   mission: "查看当前任务的日历计划和已保存的工作记录。",
   launch: "选择任务日、当天任务时间和任务型号，并保存当前任务的工作记录。"
 };
-const planActions = computed(() => props.flowId === "launch"
-  ? ["生成任务日规划", "清空计划"]
-  : ["生成计划", "确认调整", "智能重排", "清空计划"]);
+const addingNote = ref(false);
+const noteTitle = ref("");
+const noteDate = ref("");
+function openNote() {
+  noteDate.value = center.value || today();
+  noteTitle.value = "";
+  addingNote.value = true;
+}
+function saveNote() {
+  if (noteTitle.value.trim() && props.updateRecord("note", {
+    id: crypto.randomUUID(), title: noteTitle.value.trim(), dateIso: noteDate.value
+  })) addingNote.value = false;
+}
+function clearRecord() {
+  if (window.confirm("清空本任务当前专项的手工工作记录？日期备注会保留。")) props.updateRecord("clear");
+}
+const displayNodes = computed(() => [...nodes.value, ...(props.saved?.dateNotes || [])]);
 const today = () => new Date().toLocaleDateString("sv-SE");
 const initial = props.draft.start || today();
 const center = ref(initial);
@@ -57,13 +71,15 @@ const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","mo
       </div>
     </template>
     <div class="button-row plan-actions">
-      <button v-for="action in planActions" :key="action" type="button" disabled
-        :class="action === '清空计划' ? 'danger-ghost' : 'button'" title="当前任务仅支持手工记录">{{ action }}</button>
-      <span class="chip">计划状态：未生成</span>
+      <button type="button" class="button" disabled title="此页支持手工记录">{{ flowId === "launch" ? "生成任务日规划" : "生成计划" }}</button>
+      <button v-if="flowId !== 'launch'" type="button" class="button" :disabled="!readable" @click="updateRecord('confirm')">确认调整</button>
+      <button v-if="flowId !== 'launch'" type="button" class="button" disabled title="此页支持手工记录">智能重排</button>
+      <button type="button" class="danger-ghost" :disabled="!readable" @click="clearRecord">清空计划</button>
+      <span class="chip">手工记录：{{ saved?.confirmedBy ? "已确认" : saved?.work ? "草稿" : "暂无内容" }}</span>
     </div>
-    <details v-if="flowId !== 'fuel'" class="work-editor">
+    <details class="work-editor">
       <summary>编辑工作记录</summary>
-      <form @submit.prevent="$emit('save')">
+      <form @submit.prevent="updateRecord('save')">
         <label v-if="flowId === 'mission'" class="field">记录日期<input type="date" v-model="draft.start"></label>
         <label class="field">工作内容<textarea v-model="draft.work" rows="3"></textarea></label>
         <div class="button-row"><button class="button" :disabled="!readable">保存表单</button><span class="chip">{{ saved ? "已保存" : "未保存" }}</span></div>
@@ -80,9 +96,14 @@ const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","mo
   </section>
   <template v-else>
     <section class="panel"><div class="panel-head"><h3>智能流程辅助管理配置项</h3>
-        <button class="ghost" type="button" disabled title="此处展示已有关键节点">新增关键节点</button></div>
-      <div v-for="node in nodes" :key="node.id" class="summary-line"><span>{{ node.title }}</span><strong>{{ node.dateIso }}</strong></div>
-      <div v-if="!nodes.length" class="summary-line">暂无关键节点</div>
+        <button class="ghost" type="button" :disabled="!readable" @click="openNote">新增关键节点</button></div>
+      <form v-if="addingNote" class="fuel-form-grid" @submit.prevent="saveNote">
+        <label class="field">备注日期<input type="date" required v-model="noteDate"></label>
+        <label class="field">日期备注<input required v-model.trim="noteTitle"></label>
+        <div class="button-row"><button class="button">保存备注</button><button type="button" class="ghost" @click="addingNote = false">取消</button></div>
+      </form>
+      <div v-for="node in displayNodes" :key="node.id" class="summary-line"><span>{{ node.title }}</span><strong>{{ node.dateIso }}</strong></div>
+      <div v-if="!displayNodes.length" class="summary-line">暂无关键节点</div>
     </section>
     <section class="panel">
       <div class="panel-head"><h3>{{ gas }}日历计划</h3><div class="button-row">
@@ -91,7 +112,7 @@ const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","mo
         <button class="ghost" @click="center = today()">今日</button><button class="ghost" @click="center = initial; span = 10">重置视图</button>
         <span class="chip">{{ span === 10 ? "旬视图" : "日期视图" }} / {{ span }} 天</span></div></div>
       <div class="calendar-scroll"><table class="date-strip"><thead><tr><th v-for="d in days" :key="d.iso">{{ d.label }}<br>{{ d.weekday }}</th></tr></thead>
-        <tbody><tr><td v-for="d in days" :key="d.iso">{{ d.iso === saved?.start ? saved.work : "" }}</td></tr></tbody></table></div>
+        <tbody><tr><td v-for="d in days" :key="d.iso">{{ d.iso === saved?.start ? saved.work : "" }}<div v-for="item in displayNodes.filter(node => node.dateIso === d.iso)" :key="item.id">{{ item.title }}</div></td></tr></tbody></table></div>
     </section>
   </template>
 </template>
