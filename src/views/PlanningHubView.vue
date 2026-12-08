@@ -16,7 +16,13 @@ const editingTask = ref(null);
 const expandedTask = computed(() => route.query.task || "");
 const requestedFlow = computed(() => workflowCards.find(card => card.id === route.query.flow));
 
+function closePlanList() {
+  document.getElementById(`edit-plan-${editingTask.value.id}`)?.focus();
+  editingTask.value = null;
+}
+
 function selectTask(task) {
+  editingTask.value = null;
   if (requestedFlow.value) return openFlow(task, requestedFlow.value);
   router.replace({ name: "planning", query: expandedTask.value === task.id ? {} : { task: task.id } });
 }
@@ -266,7 +272,7 @@ function describeNodeScope(node) {
         <NewTaskForm :role-label="currentUser?.roleLabel" :engineer="engineer"
           @cancel="creatingTask = false" @created="finishCreatingTask" />
       </component>
-      <div :class="{ 'task-split': engineer && selectedTask }">
+      <div :class="{ 'task-split': engineer && selectedTask && !editingTask, 'task-plan-split': editingTask }">
       <table v-table-layout class="task-table" aria-label="任务列表">
         <colgroup><col class="code-column"><col><col class="action-column"></colgroup>
         <thead>
@@ -278,7 +284,8 @@ function describeNodeScope(node) {
             <th scope="row">{{ task.name }}</th>
             <td>
               <div class="task-row-actions">
-                <button type="button" class="ghost small" aria-haspopup="dialog" @click.stop="editingTask = task">编辑</button>
+                <button type="button" class="ghost small" :id="`edit-plan-${task.id}`" :aria-expanded="editingTask?.id === task.id"
+                  :aria-controls="editingTask?.id === task.id ? 'task-plan-list' : undefined" @click.stop="editingTask = task">编辑</button>
                 <button :id="`task-toggle-${task.id}`" type="button" class="ghost small" :aria-expanded="requestedFlow ? undefined : expandedTask === task.id"
                   @click.stop="selectTask(task)">
                   {{ requestedFlow ? "进入专项" : expandedTask === task.id ? "收起" : "展开" }}
@@ -293,7 +300,9 @@ function describeNodeScope(node) {
           </tr>
         </tbody>
       </table>
-        <aside v-if="engineer && selectedTask" class="task-side" :aria-label="selectedTask.name + '专项流程'">
+        <TaskPlanDrawer v-if="editingTask" id="task-plan-list" :key="editingTask.id" :task="editingTask"
+          @close="closePlanList" @open-flow="card => openFlow(editingTask, card)" />
+        <aside v-else-if="engineer && selectedTask" class="task-side" :aria-label="selectedTask.name + '专项流程'">
           <div class="task-side-heading">
             <h3>{{ selectedTask.name }} <small>/ 专项流程</small></h3>
             <button class="task-side-close" type="button" title="收起专项面板" aria-label="收起专项面板" @click="collapseTaskSide">
@@ -307,8 +316,6 @@ function describeNodeScope(node) {
       </div>
     </section>
 
-    <TaskPlanDrawer v-if="editingTask" :task="editingTask" @close="editingTask = null"
-      @open-flow="card => openFlow(editingTask, card)" />
 
     <section class="panel global-key-node-entry">
       <div class="panel-head">
@@ -499,6 +506,7 @@ function describeNodeScope(node) {
 .task-table .task-summary:hover { background: #192b48; }
 .task-table .task-summary th { font-weight: 600; }
 .task-table thead th:last-child, .task-summary td:last-child { text-align: right; }
+.task-plan-split { display: grid; grid-template-columns: minmax(21rem, 3fr) minmax(15rem, 2fr); align-items: start; gap: 1rem; overflow-x: auto; }
 .task-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; }
 .task-side { padding: 16px; border: 1px solid var(--ui-border); background: var(--ui-bg-panel); }
 #app .task-table .task-summary.selected { background: var(--ui-table-detail-open-row); box-shadow: inset 3px 0 var(--ui-primary); }

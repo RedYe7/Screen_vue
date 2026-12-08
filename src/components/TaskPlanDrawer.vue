@@ -1,11 +1,10 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed } from "vue";
 import { usePlatformState } from "../composables/usePlatformState";
 import { planningTitle, workflowCards } from "../data/planningTasks";
 
 const props = defineProps({ task: { type: Object, required: true } });
 defineEmits(["close", "open-flow"]);
-const dialog = ref(null);
 const { currentUser, fuelPlanningPacket, genericPlanningPackets } = usePlatformState();
 const gases = { oxygen: "介质A", hydrogen: "介质B", nitrogen: "介质C", helium: "介质D" };
 
@@ -38,15 +37,13 @@ const sections = computed(() => {
     return { card, title: planningTitle(card, user?.role), groups };
   });
 });
-onMounted(() => dialog.value.showModal());
 </script>
 
 <template>
-  <dialog ref="dialog" class="plan-drawer" aria-labelledby="plan-list-title" @close="$emit('close')" @click.self="dialog.close()">
-    <section>
+  <aside class="plan-list-panel" aria-labelledby="plan-list-title" @keydown.esc.stop="$emit('close')">
       <header>
         <div><h2 id="plan-list-title">计划清单</h2><small>{{ task.name }} · {{ task.code }}</small></div>
-        <button type="button" autofocus @click="dialog.close()">关闭</button>
+        <button type="button" @click="$emit('close')">关闭</button>
       </header>
       <div class="plan-list-scroll">
         <table aria-label="计划清单">
@@ -61,18 +58,15 @@ onMounted(() => dialog.value.showModal());
           </tbody>
         </table>
       </div>
-    </section>
-  </dialog>
+  </aside>
 </template>
 
 <style scoped>
-.plan-drawer { position: fixed; inset: 0 0 0 auto; width: min(38rem, 94vw); height: 100%; max-height: 100%; max-width: 100%; box-sizing: border-box; margin: 0; padding: 0; color: var(--ui-text-primary, #e3edf9); background: #12213b; border: 0; border-left: 1px solid #334d72; }
-.plan-drawer::backdrop { background: rgb(4 12 28 / 48%); }
-section { display: flex; flex-direction: column; height: 100%; padding: 1.2rem; box-sizing: border-box; }
+.plan-list-panel { min-width: 0; padding: 1rem; border: 1px solid var(--ui-border); background: var(--ui-bg-panel); }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; gap: 1rem; }
 h2 { margin: 0 0 .25rem; }
 small, .empty { color: #a6b9d3; }
-.plan-list-scroll { overflow: auto; border: 1px solid #324867; }
+.plan-list-scroll { max-height: 60vh; overflow: auto; border: 1px solid #324867; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: .55rem .75rem; border-bottom: 1px solid #314460; text-align: left; overflow-wrap: anywhere; }
 thead th { position: sticky; top: 0; background: #243c66; text-align: center; }
