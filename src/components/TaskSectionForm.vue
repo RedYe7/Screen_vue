@@ -9,7 +9,7 @@ const props = defineProps({
   task: { type: Object, required: true },
   flowId: { type: String, required: true }
 });
-const { currentUser, fuelPlanningPacket, globalKeyNodes, saveGlobalKeyNode, showToast } = usePlatformState();
+const { currentUser, fuelPlanningPacket, globalKeyNodes, saveGlobalKeyNode, removeGlobalKeyNode, showToast } = usePlatformState();
 const scopedState = usePlanningPageState();
 const receipt = computed(() => {
   if (!props.commanderView || props.flowId !== "fuel") return null;
@@ -52,6 +52,12 @@ try {
 function updateCommanderRecord(action, entry) {
   if (!readable) return;
   try {
+    if (action === "deleteNote" && entry.isGlobal) {
+      removeGlobalKeyNode(entry.id);
+      error.value = "";
+      showToast("全局关键节点已删除");
+      return true;
+    }
     if (action === "note") {
       const shared = globalKeyNodes.value.find(node => node.id === entry.id);
       if (shared) {
@@ -73,6 +79,8 @@ function updateCommanderRecord(action, entry) {
       if (index < 0) notes.push(entry);
       else notes[index] = { ...notes[index], title: entry.title, description: entry.description };
       record.dateNotes = notes;
+    } else if (action === "deleteNote") {
+      record.dateNotes = (record.dateNotes || []).filter(node => node.id !== entry.id);
     } else if (action === "clear") {
       if (record.businessPlans) delete record.businessPlans[currentUser.value.gasType];
       record.work = "";
@@ -88,9 +96,9 @@ function updateCommanderRecord(action, entry) {
     }
     localStorage.setItem(storageKey, JSON.stringify(record));
     savedDraft.value = record;
-    if (action !== "note") Object.assign(draft, record);
+    if (action !== "note" && action !== "deleteNote") Object.assign(draft, record);
     error.value = "";
-    showToast(action === "clear" ? "手工记录已清空" : "已保存");
+    showToast({ clear: "手工记录已清空", deleteNote: "节点已删除" }[action] || "已保存");
     return true;
   } catch {
     error.value = "保存失败，请检查浏览器存储后重试。";

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 
-const props = defineProps({ initialDate: String, initialNode: Object, nodes: Array, save: Function, error: String });
+const props = defineProps({ initialDate: String, initialNode: Object, nodes: Array, save: Function, remove: Function, error: String });
 const emit = defineEmits(["close"]);
 const modal = ref(null);
 const selected = ref(props.initialDate);
@@ -37,6 +37,14 @@ function shiftMonth(amount) {
 }
 function submit() {
   if (title.value.trim() && props.save({ id: editing.value?.id || crypto.randomUUID(), title: title.value.trim(), description: description.value.trim(), dateIso: selected.value })) {
+    modal.value.close();
+  }
+}
+function deleteNode() {
+  const node = editing.value;
+  if (!node) return;
+  const scope = node.isGlobal ? "所有使用该全局节点的日历都会同步更新。" : "";
+  if (window.confirm(`确认删除「${node.title}」（${node.dateIso}）？${scope}`) && props.remove(node)) {
     modal.value.close();
   }
 }
@@ -77,7 +85,11 @@ onMounted(() => modal.value.showModal());
         <label class="field">节点名称<input v-model.trim="title" required autofocus></label>
         <label class="field">节点描述（选填）<textarea v-model="description" rows="3"></textarea></label>
         <span v-if="error" role="alert">{{ error }}</span>
-        <div class="button-row"><button class="ghost" type="button" @click="modal.close()">取消</button><button class="button" :disabled="!title">{{ editing ? "保存修改" : "保存节点" }}</button></div>
+        <div class="button-row">
+          <button v-if="editing" class="danger-ghost" type="button" @click="deleteNode">删除节点</button>
+          <button class="ghost" type="button" @click="modal.close()">取消</button>
+          <button class="button" :disabled="!title">{{ editing ? "保存修改" : "保存节点" }}</button>
+        </div>
       </form>
     </div>
   </dialog>
