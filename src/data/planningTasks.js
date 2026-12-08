@@ -15,8 +15,8 @@ function readTasks() {
 
 export const planningTasks = ref([existingTask, ...readTasks()]);
 
-export function addPlanningTask(code, name) {
-  const item = { id: crypto.randomUUID(), code: code.trim(), name: name.trim() };
+export function addPlanningTask(code, name, details = {}) {
+  const item = { ...details, id: crypto.randomUUID(), code: code.trim(), name: name.trim() };
   if (!item.code || !item.name) throw new Error("请填写任务编号和名称");
   const saved = [existingTask, ...readTasks()];
   if (saved.some(task => task.code.toLowerCase() === item.code.toLowerCase())) {

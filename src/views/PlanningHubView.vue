@@ -3,14 +3,12 @@ import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { usePlatformState } from "../composables/usePlatformState";
 
-import { planningTasks, addPlanningTask, workflowCards } from "../data/planningTasks";
+import NewTaskForm from "../components/NewTaskForm.vue";
+import { planningTasks, workflowCards } from "../data/planningTasks";
 
 const router = useRouter();
 const route = useRoute();
 const creatingTask = ref(false);
-const taskCode = ref("");
-const taskName = ref("");
-const taskError = ref("");
 const expandedTask = computed(() => route.query.task || "");
 const requestedFlow = computed(() => workflowCards.find(card => card.id === route.query.flow));
 
@@ -23,17 +21,10 @@ function openFlow(task, card) {
   router.push({ name: "task-section", params: { taskId: task.id, flowId: card.id } });
 }
 
-function createTask() {
-  try {
-    const task = addPlanningTask(taskCode.value, taskName.value);
-    creatingTask.value = false;
-    taskCode.value = "";
-    taskName.value = "";
-    taskError.value = "";
-    selectTask(task);
-  } catch (error) {
-    taskError.value = error.message;
-  }
+function finishCreatingTask(task) {
+  creatingTask.value = false;
+  selectTask(task);
+  showToast("任务已加入列表");
 }
 const { currentUser, fuelPlanningToday, globalKeyNodes, saveGlobalKeyNode, removeGlobalKeyNode, showToast } = usePlatformState();
 
@@ -255,15 +246,11 @@ function describeNodeScope(node) {
     <section class="panel">
       <div class="panel-head">
         <h2>任务列表</h2>
-        <button class="button" type="button" :aria-expanded="creatingTask" @click="creatingTask = !creatingTask; taskError = ''">{{ creatingTask ? "取消新增" : "新增任务" }}</button>
+        <button class="button" type="button" :aria-expanded="creatingTask" @click="creatingTask = !creatingTask">{{ creatingTask ? "取消新增" : "新增任务" }}</button>
       </div>
       <p v-if="requestedFlow">请选择要进入「{{ requestedFlow.title }}」的任务。</p>
-      <form v-if="creatingTask" class="task-entry-form" @submit.prevent="createTask">
-        <label class="field">任务编号<input v-model.trim="taskCode" required></label>
-        <label class="field">任务名称<input v-model.trim="taskName" required></label>
-        <button class="button" type="submit">保存任务</button>
-        <span v-if="taskError" role="alert">{{ taskError }}</span>
-      </form>
+      <NewTaskForm v-if="creatingTask" :role-label="currentUser?.roleLabel"
+        @cancel="creatingTask = false" @created="finishCreatingTask" />
       <table v-table-layout class="task-table" aria-label="任务列表">
         <colgroup><col class="code-column"><col><col class="action-column"></colgroup>
         <thead>
