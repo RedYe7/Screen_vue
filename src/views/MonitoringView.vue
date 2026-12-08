@@ -628,9 +628,14 @@ const scheduleKeyNodeForm = reactive({
   blockScheduling: true
 });
 
+const ganttScroller = ref(null);
+const ganttWindowCenter = ref("");
+// Keep date columns on both sides so scrolling can continue past the current window.
+const ganttBufferDays = computed(() => monitorGanttZoomConfig.value.days === 1 ? 0 : Math.max(7, Math.ceil(monitorGanttZoomConfig.value.days / 3)));
+
 const monitorGanttVisibleRange = computed(() => {
-  const visibleDays = monitorGanttZoomConfig.value.days;
-  const center = monitorGanttCenterDate.value || filteredNormalizedPlans.value[0]?.startDate || normalizedPlans.value[0]?.startDate || TODAY_ISO;
+  const visibleDays = monitorGanttZoomConfig.value.days + 2 * ganttBufferDays.value;
+  const center = (ganttBufferDays.value && ganttWindowCenter.value) || monitorGanttCenterDate.value || filteredNormalizedPlans.value[0]?.startDate || normalizedPlans.value[0]?.startDate || TODAY_ISO;
   const startDate = addDays(center, -Math.floor((visibleDays - 1) / 2));
   return {
     startDate,
@@ -3499,6 +3504,46 @@ function ensureMonitorGanttCenterDate() {
   }
 }
 
+function ganttScrollMetrics(scroller) {
+  const axis = scroller.querySelector(".monitor-gantt-axis");
+  const label = scroller.querySelector(".schedule-tree-label");
+  if (!axis || !label) return null;
+  const dayWidth = axis.getBoundingClientRect().width / monitorGanttVisibleRange.value.visibleDays;
+  const viewportWidth = scroller.clientWidth - label.getBoundingClientRect().width;
+  return dayWidth > 0 && viewportWidth > 0 ? { dayWidth, viewportWidth } : null;
+}
+
+function centerGanttScroller() {
+  ensureMonitorGanttCenterDate();
+  ganttWindowCenter.value = monitorGanttCenterDate.value;
+  const scroller = ganttScroller.value;
+  if (!scroller || !ganttBufferDays.value) return;
+  const metrics = ganttScrollMetrics(scroller);
+  if (!metrics) return;
+  const middleDay = Math.floor((monitorGanttVisibleRange.value.visibleDays - 1) / 2);
+  scroller.scrollLeft = (middleDay + 0.5) * metrics.dayWidth - metrics.viewportWidth / 2;
+}
+
+watch(ganttScroller, centerGanttScroller, { flush: "post" });
+
+function continueGanttScroll(event) {
+  const scroller = event.currentTarget;
+  if (!ganttBufferDays.value || dragState.active || scroller !== ganttScroller.value) return;
+  const metrics = ganttScrollMetrics(scroller);
+  if (!metrics) return;
+  const { dayWidth, viewportWidth } = metrics;
+  const left = scroller.scrollLeft;
+  const middle = Math.floor((left + viewportWidth / 2) / dayWidth);
+  monitorGanttCenterDate.value = addDays(monitorGanttVisibleRange.value.startDate, middle);
+
+  const remaining = scroller.scrollWidth - scroller.clientWidth - left;
+  const shift = left < dayWidth ? -ganttBufferDays.value : remaining < dayWidth ? ganttBufferDays.value : 0;
+  if (shift) {
+    ganttWindowCenter.value = addDays(ganttWindowCenter.value, shift);
+    scroller.scrollLeft = left - shift * dayWidth;
+  }
+}
+
 function refreshMonitorGanttView() {
   monitorGanttRenderKey.value += 1;
 }
@@ -3522,7 +3567,7 @@ function goToFlowPlanning() {
   router.push("/planning");
 }
 
-function openScheduleKeyNodeModal(dateIso = monitorGanttVisibleRange.value.startDate, node = null) {
+function openScheduleKeyNodeModal(dateIso = monitorGanttCenterDate.value, node = null) {
   const target = node || null;
   scheduleKeyNodeForm.id = target?.id || "";
   scheduleKeyNodeForm.dateIso = target?.dateIso || dateIso || TODAY_ISO;
@@ -4628,7 +4673,7 @@ function handleEvidenceUpload(event, workId, key) {
           <div class="muted">点击日历上的某一天，可查看当天工作卡片；跨天流程按条带方式连续展示。</div>
         </div>
         <div class="calendar-filter-toolbar">
-          <button class="button small" type="button" @click.stop.prevent="openScheduleKeyNodeModal(monitorGanttVisibleRange.startDate)">新增关键节点</button>
+          <button class="button small" type="button" @click.stop.prevent="openScheduleKeyNodeModal()">新增关键节点</button>
           <button class="ghost small" type="button" @click.stop.prevent="goToFlowPlanning">流程规划</button>
           <button class="ghost small" type="button" @click.stop.prevent="optimizeScheduleReorder">优化/重排</button>
           <label>
@@ -4686,7 +4731,7 @@ function handleEvidenceUpload(event, workId, key) {
         <div class="monitor-gantt-toolbar">
           <label>
             <span>中心日期</span>
-            <input v-model="monitorGanttCenterDate" type="date">
+            <input v-model="monitorGanttCenterDate" type="date" @change="centerGanttScroller">
           </label>
           <button
             class="ghost small"
@@ -4714,8 +4759,11 @@ function handleEvidenceUpload(event, workId, key) {
         </div>
 
         <div
+          ref="ganttScroller"
           class="monitor-gantt-planner schedule-tree"
-          :style="{ '--monitor-gantt-min-width': monitorGanttAxisUnit === 'day' ? `${Math.max(760, monitorGanttVisibleRange.visibleDays * 76)}px` : '960px' }"
+          :class="{ 'continuous-gantt': ganttBufferDays }"
+          @scroll.passive="continueGanttScroll"
+          :style="{ '--range-days': monitorGanttVisibleRange.visibleDays, '--zoom-days': monitorGanttZoomConfig.days, '--monitor-gantt-min-width': monitorGanttAxisUnit === 'day' ? `${Math.max(760, monitorGanttVisibleRange.visibleDays * 76)}px` : '960px' }"
         >
           <div class="schedule-tree-line schedule-tree-header">
             <strong class="schedule-tree-label">计划 / 工作项</strong>
@@ -5837,6 +5885,10 @@ function handleEvidenceUpload(event, workId, key) {
 
 .schedule-tree { --tree-width: clamp(9rem, 22vw, 19rem); }
 
+.continuous-gantt { container-type: inline-size; overflow-anchor: none; }
+.continuous-gantt .schedule-tree-line {
+  --monitor-gantt-min-width: calc(max(76px, (100cqw - var(--tree-width)) / var(--zoom-days)) * var(--range-days));
+}
 .single-day-split {
   grid-template-columns: minmax(20rem, 3fr) minmax(22rem, 2fr);
   align-items: start;
