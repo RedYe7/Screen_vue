@@ -14,7 +14,7 @@ provideTaskPlanningState(task, props.flowId);
 const usesCalendar = editableTaskFlows.has(props.flowId);
 const storageKey = `screen-vue-task-note:${props.taskId}:${props.flowId}`;
 const note = ref(localStorage.getItem(storageKey) || "");
-const { showToast } = usePlatformState();
+const { currentUser, showToast } = usePlatformState();
 
 function save() {
   try {
@@ -29,11 +29,16 @@ function save() {
 <template>
   <div class="task-section">
     <div class="panel-head">
-      <h1>{{ task.name }} · {{ section.title }}</h1>
+      <strong>{{ task.name }} · {{ section.title }}</strong>
       <RouterLink :to="{ name: 'planning', query: { task: task.id } }">返回任务列表</RouterLink>
     </div>
     <GenericPlanningCalendarView v-if="usesCalendar" :flow-id="flowId" />
-    <TaskSectionForm v-else :task="task" :flow-id="flowId" />
+    <template v-else>
+      <div class="topbar">
+        <div><h1>{{ section.title }}</h1><div class="muted">当前身份：{{ currentUser?.roleLabel }}</div></div>
+      </div>
+      <TaskSectionForm :task="task" :flow-id="flowId" />
+    </template>
     <details class="panel">
       <summary>专项记录</summary>
       <form @submit.prevent="save">
