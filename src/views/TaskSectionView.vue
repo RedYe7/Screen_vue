@@ -1,9 +1,10 @@
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { planningTasks, workflowCards } from "../data/planningTasks";
 import { usePlatformState } from "../composables/usePlatformState";
 
 import TaskSectionForm from "../components/TaskSectionForm.vue";
+import LaunchDayPlanningView from "./LaunchDayPlanningView.vue";
 import GenericPlanningCalendarView from "./GenericPlanningCalendarView.vue";
 import { editableTaskFlows, provideTaskPlanningState } from "../composables/usePlanningPageState";
 
@@ -16,6 +17,8 @@ const storageKey = `screen-vue-task-note:${props.taskId}:${props.flowId}`;
 const note = ref(localStorage.getItem(storageKey) || "");
 const { currentUser, showToast } = usePlatformState();
 
+const engineerOverview = computed(() => currentUser.value?.role === "engineer" && props.flowId !== "fuel");
+
 function save() {
   try {
     localStorage.setItem(storageKey, note.value);
@@ -27,24 +30,23 @@ function save() {
 </script>
 
 <template>
-  <div class="task-section">
-    <div class="panel-head">
-      <strong>{{ task.name }} · {{ section.title }}</strong>
-      <RouterLink :to="{ name: 'planning', query: { task: task.id } }">返回任务列表</RouterLink>
+  <div class="panel-head">
+    <strong>{{ task.name }} · {{ section.title }}</strong>
+    <RouterLink :to="{ name: 'planning', query: { task: task.id } }">返回任务列表</RouterLink>
+  </div>
+  <LaunchDayPlanningView v-if="engineerOverview && flowId === 'launch'" />
+  <GenericPlanningCalendarView v-else-if="engineerOverview || usesCalendar" :flow-id="flowId" />
+  <div v-else class="task-section">
+    <div class="topbar">
+      <div><h1>{{ section.title }}</h1><div class="muted">当前身份：{{ currentUser?.roleLabel }}</div></div>
     </div>
-    <GenericPlanningCalendarView v-if="usesCalendar" :flow-id="flowId" />
-    <template v-else>
-      <div class="topbar">
-        <div><h1>{{ section.title }}</h1><div class="muted">当前身份：{{ currentUser?.roleLabel }}</div></div>
-      </div>
-      <TaskSectionForm :task="task" :flow-id="flowId" />
-    </template>
-    <details class="panel">
-      <summary>专项记录</summary>
-      <form @submit.prevent="save">
+    <TaskSectionForm :task="task" :flow-id="flowId" />
+  </div>
+  <details v-if="!engineerOverview" class="panel">
+    <summary>专项记录</summary>
+    <form @submit.prevent="save">
       <label class="field">专项记录<textarea v-model="note" class="task-note" rows="6"></textarea></label>
       <button class="button" type="submit">保存记录</button>
-      </form>
-    </details>
-  </div>
+    </form>
+  </details>
 </template>

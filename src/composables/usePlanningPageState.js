@@ -19,7 +19,7 @@ export function provideTaskPlanningState(task, flowId) {
   if (task.template) fuelPacket.taskInfo.messageTemplate = task.template;
   const packets = createGenericPlanningPacket();
   const storageKey = (flow, gas) => `screen-vue-task-calendar:${task.id}:${flow}:${gas}`;
-  for (const flow of editableTaskFlows) {
+  for (const flow of Object.keys(packets)) {
     for (const gas of Object.keys(packets[flow].gasPackets)) {
       const saved = localStorage.getItem(storageKey(flow, gas));
       if (saved) Object.assign(packets[flow].gasPackets[gas], JSON.parse(saved));
