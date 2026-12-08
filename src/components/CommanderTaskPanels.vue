@@ -6,10 +6,11 @@ import { ganttZoomLevels } from "../data/ganttZoomLevels";
 import { computed, ref, watch } from "vue";
 import { usePlanningPageState } from "../composables/usePlanningPageState";
 
-const props = defineProps(["flowId", "draft", "saved", "error", "readable", "updateRecord"]);
+const props = defineProps(["flowId", "draft", "saved", "error", "readable", "updateRecord", "receipt"]);
 
 const { currentUser, globalKeyNodes } = usePlanningPageState();
 const gas = computed(() => currentUser.value.gasTypeLabel);
+const displayedInfo = computed(() => props.receipt ? props.receipt.fields || {} : props.draft);
 const medium = computed(() => props.draft.media.find(row => row.name === gas.value));
 const nodes = computed(() => globalKeyNodes.value.filter(node =>
   (!node.scopeFlowIds?.length || node.scopeFlowIds.includes("all") || node.scopeFlowIds.includes(props.flowId)) &&
@@ -123,12 +124,14 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
       <span class="chip active">{{ currentUser.roleLabel }} / 业务组 {{ gas?.slice(-1) }}</span>
     </div>
     <template v-if="flowId === 'fuel'">
+      <div v-if="receipt" class="notice-card" role="status">{{ receipt.received ? "已收到系统工程师下发的任务信息" : "等待系统工程师向当前业务组下发任务信息" }}</div>
       <div class="fuel-task-meta-grid">
-        <div v-for="[label,key] in fields" :key="key" class="summary-line"><span>{{ label }}</span><strong>{{ draft[key] || "—" }}</strong></div>
+        <div v-for="[label,key] in fields" :key="key" class="summary-line"><span>{{ label }}</span><strong>{{ displayedInfo[key] || "—" }}</strong></div>
       </div>
       <table v-table-layout class="fuel-report-table">
+        <caption v-if="receipt">商业物料记录（手工录入）</caption>
         <thead><tr><th v-for="label in ['物料类别','业务场景','需求量','生产量','储备量','库存量']" :key="label">{{ label }}</th></tr></thead>
-        <tbody><tr><td>物料 {{ gas?.slice(-1) }}</td><td>{{ draft.type }}</td><td v-for="i in 4" :key="i">{{ medium?.values[i-1] === '' ? '—' : medium?.values[i-1] ?? '—' }}</td></tr></tbody>
+        <tbody><tr><td>物料 {{ gas?.slice(-1) }}</td><td>{{ displayedInfo.type || "—" }}</td><td v-for="i in 4" :key="i">{{ medium?.values[i-1] === '' ? '—' : medium?.values[i-1] ?? '—' }}</td></tr></tbody>
       </table>
     </template>
     <template v-else>

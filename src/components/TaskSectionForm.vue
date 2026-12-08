@@ -1,6 +1,6 @@
 <script setup>
 import CommanderTaskPanels from "./CommanderTaskPanels.vue";
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import { usePlatformState } from "../composables/usePlatformState";
 
 const props = defineProps({
@@ -8,7 +8,19 @@ const props = defineProps({
   task: { type: Object, required: true },
   flowId: { type: String, required: true }
 });
-const { currentUser, showToast } = usePlatformState();
+const { currentUser, fuelPlanningPacket, showToast } = usePlatformState();
+const receipt = computed(() => {
+  if (!props.commanderView || props.task.id !== "existing" || props.flowId !== "fuel") return null;
+  const packet = fuelPlanningPacket.value;
+  if (packet.status !== "dispatched" || !packet.gasPackets?.[currentUser.value.gasType]?.dispatched) {
+    return { received: false };
+  }
+  const info = packet.taskInfo;
+  return {
+    received: true,
+    fields: { name: info.taskName, code: info.taskCode, type: info.taskType, start: info.startDate, end: info.endDate }
+  };
+});
 const storageKey = `screen-vue-section-draft:${props.task.id}:${props.flowId}`;
 const quantities = ["需求量", "生产量", "保障量", "库存量"];
 const draft = reactive({
@@ -85,7 +97,7 @@ function saveDraft() {
 </script>
 
 <template>
-  <CommanderTaskPanels v-if="commanderView" :flow-id="flowId" :draft="draft" :saved="savedDraft" :readable="readable" :error="error" :update-record="updateCommanderRecord" />
+  <CommanderTaskPanels v-if="commanderView" :flow-id="flowId" :draft="draft" :saved="savedDraft" :readable="readable" :error="error" :update-record="updateCommanderRecord" :receipt="receipt" />
   <template v-else>
   <form class="panel fuel-measure-layout manual-section" @submit.prevent="saveDraft">
     <section class="fuel-input-card">
