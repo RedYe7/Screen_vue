@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref } from "vue";
+import { reactive, ref, watch } from "vue";
 import { addPlanningTask } from "../data/planningTasks";
 
 defineProps({ roleLabel: String });
@@ -12,6 +12,28 @@ const draft = reactive({
 const error = ref("");
 const columns = ["需求量", "生产量", "保障量", "库存量"];
 const media = ["介质A", "介质B", "介质C", "介质D"];
+
+// Two synthetic input rows per medium, in the same column order as the preview.
+const exampleBatches = [
+  [[1, 2, 3, 4], [2, 1, 0, 1]],
+  [[2, 1, 4, 3], [1, 0, 2, 1]],
+  [[3, 4, 1, 2], [0, 2, 1, 1]],
+  [[4, 3, 2, 1], [1, 1, 2, 0]]
+];
+const preview = ref(null);
+const taskForm = ref(null);
+
+watch(draft, () => {
+  preview.value = null;
+  error.value = "";
+});
+
+function calculatePreview() {
+  if (!taskForm.value.reportValidity()) return;
+  preview.value = exampleBatches.map(batches =>
+    columns.map((_, column) => batches.reduce((sum, row) => sum + row[column], 0))
+  );
+}
 
 function confirmTask() {
   if (draft.endDate < draft.startDate) {
@@ -28,7 +50,7 @@ function confirmTask() {
 </script>
 
 <template>
-  <form class="new-task" aria-label="新增任务" @submit.prevent="confirmTask">
+  <form ref="taskForm" class="new-task" aria-label="新增任务" @submit.prevent="confirmTask">
     <section class="input-panel">
       <div class="panel-head"><h3>任务信息输入</h3><span class="chip">{{ roleLabel }}</span></div>
       <div class="task-fields">
@@ -40,13 +62,15 @@ function confirmTask() {
         <label class="field">任务结束时间<input v-model="draft.endDate" type="date" :min="draft.startDate" required></label>
         <label class="field">报文模板<select v-model="draft.template"><option>专项介质测算报文模板 / v1.0</option></select></label>
       </div>
+      <button class="button preview-action" type="button" @click="calculatePreview">演示测算</button>
     </section>
     <section class="input-panel">
-      <div class="panel-head"><h3>专项介质数据测算结果</h3><span class="chip">未测算</span></div>
+      <div class="panel-head"><h3>专项介质数据测算结果</h3><span class="chip" role="status">{{ preview ? "已测算 · 演示" : "未测算" }}</span></div>
+      <p class="muted">演示值为两组虚构样本的逐列合计，与型号、任务日期及实际用量无关。</p>
       <table v-table-layout aria-label="专项介质数据预览">
         <thead><tr><th scope="col">介质类型</th><th scope="col">任务场景</th><th v-for="col in columns" :key="col" scope="col">{{ col }}</th></tr></thead>
-        <tbody><tr v-for="medium in media" :key="medium">
-          <th scope="row">{{ medium }}</th><td>{{ draft.type }}</td><td v-for="col in columns" :key="col">—</td>
+        <tbody><tr v-for="(medium, row) in media" :key="medium">
+          <th scope="row">{{ medium }}</th><td>{{ draft.type }}</td><td v-for="(col, column) in columns" :key="col">{{ preview?.[row]?.[column] ?? "—" }}</td>
         </tr></tbody>
       </table>
     </section>
@@ -65,6 +89,7 @@ function confirmTask() {
 .task-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .task-fields .field { min-width: 0; }
 .task-fields :is(input, select) { width: 100%; }
+.preview-action { margin-top: 16px; }
 .form-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 @media (max-width: 1250px) { .new-task { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .task-fields { grid-template-columns: 1fr; } .input-panel { padding: 12px; } }
