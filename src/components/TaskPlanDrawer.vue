@@ -1,4 +1,5 @@
 ﻿<script setup>
+import FlowPlanTemplate from "../components/FlowPlanTemplate.vue";
 import { computed } from "vue";
 import { usePlatformState } from "../composables/usePlatformState";
 import { workflowCards } from "../data/planningTasks";
@@ -48,16 +49,16 @@ const sections = computed(() => {
       <div class="plan-list-scroll">
         <div class="list-heading">名称</div>
         <section v-for="section in sections" :key="section.card.id" class="plan-section">
-          <h3>
-            <button type="button" @click="$emit('open-flow', section.card)">{{ section.title }}</button>
-          </h3>
+          <FlowPlanTemplate :flow-id="section.card.id" navigable @open="$emit('open-flow', section.card)" />
+          <details v-if="section.groups.length">
+            <summary>已保存的工作项</summary>
           <div v-for="group in section.groups" :key="group.gas" class="item-group">
             <h4 v-if="currentUser?.role === 'engineer'">{{ group.label }}</h4>
             <ul :aria-label="section.title + ' · ' + group.label">
               <li v-for="(name, i) in group.names" :key="i">{{ name }}</li>
             </ul>
           </div>
-          <p v-if="!section.groups.length" class="empty">暂无计划</p>
+          </details>
         </section>
       </div>
   </aside>

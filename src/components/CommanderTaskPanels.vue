@@ -1,4 +1,5 @@
 <script setup>
+import FlowPlanTemplate from "../components/FlowPlanTemplate.vue";
 import TaskNodeDialog from "./TaskNodeDialog.vue";
 import PlanningDateAxis from "./PlanningDateAxis.vue";
 import DailyWorkBoard from "./DailyWorkBoard.vue";
@@ -169,6 +170,9 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
       <span class="chip">计划状态：{{ plan?.confirmed ? "已确认" : rows.length ? "草稿" : "未生成" }}</span>
     </div>
     <p v-if="message" role="alert">{{ message }}</p>
+    <FlowPlanTemplate :flow-id="flowId" />
+    <details class="work-editor">
+      <summary>排程与工作记录</summary>
     <details v-if="rows.length" class="work-editor">
       <summary>调整排程（{{ rows.length }} 项）</summary>
       <div v-for="row in rows" :key="row.id" class="schedule-entry">
@@ -187,6 +191,7 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
         <label class="field">工作内容（每行一项）<textarea v-model="draft.work" rows="3"></textarea></label>
         <div class="button-row"><button class="button" :disabled="!readable">保存表单</button><span class="chip">{{ saved ? "已保存" : "未保存" }}</span></div>
       </form>
+    </details>
     </details>
     <span v-if="error" role="alert">{{ error }}</span>
   </section>

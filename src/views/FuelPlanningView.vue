@@ -1,4 +1,5 @@
 ﻿<script setup>
+import FlowPlanTemplate from "../components/FlowPlanTemplate.vue";
 import { businessQuantityPreview } from "../data/businessMeasurement";
 import PlanningDateAxis from "../components/PlanningDateAxis.vue";
 import PlanningDateToolbar from "../components/PlanningDateToolbar.vue";
@@ -2713,6 +2714,7 @@ function openGanttWorkDetail(work) {
         </div>
       </div>
     </div>
+    <FlowPlanTemplate flow-id="fuel" />
 
     <template v-if="isEngineer">
       <section class="panel fuel-measure-layout">

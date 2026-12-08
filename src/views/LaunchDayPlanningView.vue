@@ -1,4 +1,5 @@
 <script setup>
+import FlowPlanTemplate from "../components/FlowPlanTemplate.vue";
 import DailyWorkBoard from "../components/DailyWorkBoard.vue";
 import { computed, reactive, ref, watch } from "vue";
 import { usePlanningPageState } from "../composables/usePlanningPageState";
@@ -209,6 +210,7 @@ function confirmClearGeneratedPlans() {
         </div>
       </div>
     </div>
+    <FlowPlanTemplate flow-id="launch" />
 
     <template v-if="isEngineer">
       <section class="panel">
