@@ -747,6 +747,38 @@ const boardColumns = computed(() => {
   return groups;
 });
 
+const draggedBoardWork = ref(null);
+const dropColumn = ref("");
+
+function startBoardDrag(event, work, status) {
+  draggedBoardWork.value = { id: work.id, status };
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", work.id);
+}
+
+function overBoardColumn(event, status) {
+  if (!draggedBoardWork.value || draggedBoardWork.value.status === status) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+  dropColumn.value = status;
+}
+
+function endBoardDrag() {
+  draggedBoardWork.value = null;
+  dropColumn.value = "";
+}
+
+function dropBoardWork(event, status) {
+  const source = draggedBoardWork.value;
+  endBoardDrag();
+  if (!source || source.status === status) return;
+  const work = boardColumns.value[source.status].find(item => item.id === source.id);
+  if (work && event.dataTransfer.getData("text/plain") === source.id) {
+    event.preventDefault();
+    setBoardStatus(work, status);
+  }
+}
+
 function setBoardStatus(work, status) {
   const next = status === "已完成" ? 100 : status === "未开始" ? 0 : 50;
   updateWorkProgress(work.id, next);
@@ -4625,9 +4657,15 @@ function handleEvidenceUpload(event, workId, key) {
         <button type="button" :aria-pressed="scheduleView === 'board'" @click="scheduleView = 'board'">状态看板</button>
       </div>
       <div v-if="scheduleView === 'board'" class="schedule-board">
-        <section v-for="status in boardStatuses" :key="status" class="board-column" :aria-label="status">
+        <section v-for="status in boardStatuses" :key="status" class="board-column" :aria-label="status"
+          :class="{ 'drop-target': dropColumn === status }"
+          @dragover="overBoardColumn($event, status)"
+          @dragleave="!$event.currentTarget.contains($event.relatedTarget) && dropColumn === status && (dropColumn = '')"
+          @drop="dropBoardWork($event, status)">
           <h3>{{ status }} <small>{{ boardColumns[status].length }}</small></h3>
-          <article v-for="work in boardColumns[status]" :key="work.id" class="board-card">
+          <article v-for="work in boardColumns[status]" :key="work.id" class="board-card" draggable="true"
+            :class="{ dragging: draggedBoardWork?.id === work.id }"
+            @dragstart="startBoardDrag($event, work, status)" @dragend="endBoardDrag">
             <strong>{{ work.title }}</strong>
             <small>{{ work.planName }} · {{ work.date }}</small>
             <select :aria-label="work.title + '的状态'" :value="status" @change="setBoardStatus(work, $event.target.value)">
@@ -5855,6 +5893,9 @@ function handleEvidenceUpload(event, workId, key) {
 .board-column { min-width: 0; padding: .8rem; background: #13243d; border: 1px solid #304965; }
 .board-column h3 { display: flex; justify-content: space-between; margin: 0 0 .7rem; }
 .board-card { display: grid; gap: .45rem; margin-top: .5rem; padding: .65rem; background: #1d3657; overflow-wrap: anywhere; }
+.board-card[draggable] { cursor: grab; }
+.board-card.dragging { opacity: .55; }
+.board-column.drop-target { border-color: #66c4e5; background: #19344f; }
 .board-card select { justify-self: start; }
 .tree-progress { margin-left: auto; white-space: nowrap; }
 @media (max-width: 720px) { .schedule-board { grid-template-columns: 1fr; } }
