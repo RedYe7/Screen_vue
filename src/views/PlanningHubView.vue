@@ -277,11 +277,13 @@ function describeNodeScope(node) {
             <td>{{ task.code }}</td>
             <th scope="row">{{ task.name }}</th>
             <td>
-              <button type="button" class="ghost small task-edit" aria-haspopup="dialog" @click.stop="editingTask = task">编辑</button>
-              <button :id="`task-toggle-${task.id}`" type="button" class="ghost small" :aria-expanded="requestedFlow ? undefined : expandedTask === task.id"
-                @click.stop="selectTask(task)">
-                {{ requestedFlow ? "进入专项" : expandedTask === task.id ? "收起" : "展开" }}
-              </button>
+              <div class="task-row-actions">
+                <button type="button" class="ghost small" aria-haspopup="dialog" @click.stop="editingTask = task">编辑</button>
+                <button :id="`task-toggle-${task.id}`" type="button" class="ghost small" :aria-expanded="requestedFlow ? undefined : expandedTask === task.id"
+                  @click.stop="selectTask(task)">
+                  {{ requestedFlow ? "进入专项" : expandedTask === task.id ? "收起" : "展开" }}
+                </button>
+              </div>
             </td>
           </tr>
           <tr v-if="!engineer && expandedTask === task.id">
@@ -482,8 +484,9 @@ function describeNodeScope(node) {
   border-collapse: collapse;
 }
 .task-table .code-column { width: 26%; }
-#app .task-table .action-column { width: 13rem; }
-.task-summary .task-edit { margin-right: .4rem; }
+#app .task-table .action-column { width: 11rem; }
+.task-row-actions { display: flex; justify-content: flex-end; align-items: center; gap: .4rem; }
+#app .task-row-actions > .ghost { min-width: 0; width: auto; flex: 0 0 auto; white-space: nowrap; }
 .task-table th, .task-table td {
   text-align: left;
   padding: 10px 12px;
