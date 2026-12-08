@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { usePlanningPageState } from "../composables/usePlanningPageState";
 
 const props = defineProps(["flowId", "draft", "saved", "error", "readable", "updateRecord"]);
@@ -31,13 +31,62 @@ function saveNote() {
   })) addingNote.value = false;
 }
 function clearRecord() {
-  if (window.confirm("清空本任务当前专项的手工工作记录？日期备注会保留。")) props.updateRecord("clear");
+  if (window.confirm("清空本任务当前专项的排程和手工记录？日期备注会保留。")) props.updateRecord("clear");
 }
 const displayNodes = computed(() => [...nodes.value, ...(props.saved?.dateNotes || [])]);
 const today = () => new Date().toLocaleDateString("sv-SE");
 const initial = props.draft.start || today();
 const center = ref(initial);
 const span = ref(10);
+const plan = computed(() => props.saved?.businessPlans?.[currentUser.value.gasType]);
+const rows = ref([]);
+const message = ref("");
+watch(plan, value => {
+  rows.value = (value?.rows || []).map(row => ({ ...row }));
+  if (rows.value.length) center.value = rows.value[0].date;
+}, { immediate: true });
+
+const businessSteps = {
+  fuel: ["采购需求登记", "供应商询价", "到货登记"],
+  mission: ["需求核对", "工作交付", "验收归档"],
+  launch: ["当日工作交接", "办理业务", "当日工作汇总"]
+};
+function persist(rowsToSave, confirmed = false) {
+  if (!rowsToSave.length || rowsToSave.some(row => !row.title.trim() || !row.date || (props.flowId === "launch" && !row.time))) {
+    message.value = "请填写工作项、日期和当天派工时间。";
+    return;
+  }
+  if (props.updateRecord("businessPlan", { rows: rowsToSave, confirmed })) message.value = "";
+}
+function place(items, startDate, startTime, skipWeekends) {
+  const day = new Date(startDate + "T12:00:00");
+  const [hours, minutes] = startTime.split(":").map(Number);
+  if (props.flowId === "launch" && hours * 60 + minutes + (items.length - 1) * 60 >= 1440) {
+    message.value = "当天时段不足，请提前开始时间或减少工作项。";
+    return;
+  }
+  return items.map((item, i) => {
+    if (skipWeekends && props.flowId !== "launch") {
+      while ([0, 6].includes(day.getDay())) day.setDate(day.getDate() + 1);
+    }
+    const date = day.toLocaleDateString("sv-SE");
+    const time = props.flowId === "launch" ? String(hours + i).padStart(2, "0") + ":" + String(minutes).padStart(2, "0") : "";
+    if (props.flowId !== "launch") day.setDate(day.getDate() + 1);
+    return { ...item, date, time };
+  });
+}
+function schedule(reorder = false) {
+  const dayFlow = props.flowId === "launch";
+  const textLines = props.draft.work.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const titles = textLines.length ? textLines : businessSteps[props.flowId];
+  if (!reorder && rows.value.length && !window.confirm("重新生成会替换当前专项的排程，是否继续？")) return;
+  const items = reorder ? [...rows.value].sort((a, b) => a.priority - b.priority)
+    : titles.map(title => ({ id: crypto.randomUUID(), title, owner: "", priority: 2 }));
+  const start = dayFlow ? props.draft.date || today() : props.draft.start || today();
+  const placed = place(items, start, props.draft.time || "09:00", reorder);
+  if (placed) persist(placed);
+}
+
 const days = computed(() => Array.from({ length: span.value }, (_, index) => {
   const day = new Date((center.value || initial) + "T12:00:00");
   day.setDate(day.getDate() + index - Math.floor((span.value - 1) / 2));
@@ -71,17 +120,29 @@ const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","mo
       </div>
     </template>
     <div class="button-row plan-actions">
-      <button type="button" class="button" disabled title="此页支持手工记录">{{ flowId === "launch" ? "生成任务日规划" : "生成计划" }}</button>
-      <button v-if="flowId !== 'launch'" type="button" class="button" :disabled="!readable" @click="updateRecord('confirm')">确认调整</button>
-      <button v-if="flowId !== 'launch'" type="button" class="button" disabled title="此页支持手工记录">智能重排</button>
+      <button type="button" class="button" :disabled="!readable" @click="schedule()">{{ flowId === "launch" ? "生成任务日规划" : "生成计划" }}</button>
+      <button type="button" class="button" :disabled="!readable || !rows.length" @click="persist(rows, true)">确认调整</button>
+      <button type="button" class="button" :disabled="!readable || !rows.length" @click="schedule(true)">智能重排</button>
       <button type="button" class="danger-ghost" :disabled="!readable" @click="clearRecord">清空计划</button>
-      <span class="chip">手工记录：{{ saved?.confirmedBy ? "已确认" : saved?.work ? "草稿" : "暂无内容" }}</span>
+      <span class="chip">计划状态：{{ plan?.confirmed ? "已确认" : rows.length ? "草稿" : "未生成" }}</span>
     </div>
+    <p v-if="message" role="alert">{{ message }}</p>
+    <details v-if="rows.length" class="work-editor">
+      <summary>调整排程（{{ rows.length }} 项）</summary>
+      <div v-for="row in rows" :key="row.id" class="schedule-entry">
+        <label class="field">工作项<input v-model="row.title"></label>
+        <label class="field">负责人<input v-model="row.owner" placeholder="待分配"></label>
+        <label class="field">日期<input type="date" v-model="row.date" :readonly="flowId === 'launch'"></label>
+        <label v-if="flowId === 'launch'" class="field">时间<input type="time" v-model="row.time"></label>
+        <label class="field">优先级<select v-model.number="row.priority"><option :value="1">高</option><option :value="2">普通</option><option :value="3">低</option></select></label>
+      </div>
+      <button class="button" @click="persist(rows)">保存草稿</button>
+    </details>
     <details class="work-editor">
       <summary>编辑工作记录</summary>
       <form @submit.prevent="updateRecord('save')">
         <label v-if="flowId === 'mission'" class="field">记录日期<input type="date" v-model="draft.start"></label>
-        <label class="field">工作内容<textarea v-model="draft.work" rows="3"></textarea></label>
+        <label class="field">工作内容（每行一项）<textarea v-model="draft.work" rows="3"></textarea></label>
         <div class="button-row"><button class="button" :disabled="!readable">保存表单</button><span class="chip">{{ saved ? "已保存" : "未保存" }}</span></div>
       </form>
     </details>
@@ -90,8 +151,9 @@ const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","mo
   <section v-if="flowId === 'launch'" class="panel">
     <h3>{{ gas }}系统任务日工作安排</h3>
     <div class="launch-day-board">
-      <div class="launch-day-header"><strong>{{ saved?.date || "任务日待填写" }}</strong></div>
-      <div class="summary-line"><span>{{ saved?.time || "—" }}</span><strong>{{ saved?.work || "暂无已保存的工作安排" }}</strong></div>
+      <div class="launch-day-header"><strong>{{ plan?.rows[0]?.date || saved?.date || "任务日待填写" }}</strong></div>
+      <div v-for="row in plan?.rows" :key="row.id" class="launch-row"><span class="launch-time">{{ row.time }}</span><strong class="launch-task">{{ row.title }}</strong><span class="launch-post">{{ row.owner || "待分配" }}</span></div>
+      <div v-if="!rows.length" class="summary-line"><span>{{ saved?.time || "—" }}</span><strong>{{ saved?.work || "暂无已保存的工作安排" }}</strong></div>
     </div>
   </section>
   <template v-else>
@@ -112,12 +174,14 @@ const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","mo
         <button class="ghost" @click="center = today()">今日</button><button class="ghost" @click="center = initial; span = 10">重置视图</button>
         <span class="chip">{{ span === 10 ? "旬视图" : "日期视图" }} / {{ span }} 天</span></div></div>
       <div class="calendar-scroll"><table class="date-strip"><thead><tr><th v-for="d in days" :key="d.iso">{{ d.label }}<br>{{ d.weekday }}</th></tr></thead>
-        <tbody><tr><td v-for="d in days" :key="d.iso">{{ d.iso === saved?.start ? saved.work : "" }}<div v-for="item in displayNodes.filter(node => node.dateIso === d.iso)" :key="item.id">{{ item.title }}</div></td></tr></tbody></table></div>
+        <tbody><tr><td v-for="d in days" :key="d.iso"><div v-for="row in plan?.rows.filter(item => item.date === d.iso)" :key="row.id" class="calendar-entry">{{ row.title }}<small v-if="row.owner"> · {{ row.owner }}</small></div>{{ !rows.length && d.iso === saved?.start ? saved.work : "" }}<div v-for="item in displayNodes.filter(node => node.dateIso === d.iso)" :key="item.id">{{ item.title }}</div></td></tr></tbody></table></div>
     </section>
   </template>
 </template>
 
 <style scoped>
+.schedule-entry { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: .8rem 0; }
+.calendar-entry { background: #264c73; border-radius: 4px; padding: .35rem; margin: .15rem; }
 .plan-actions { margin-top: 1rem; }
 .work-editor { margin: 1rem 0; }
 .calendar-scroll { overflow-x: auto; }

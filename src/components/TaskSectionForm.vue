@@ -38,9 +38,15 @@ function updateCommanderRecord(action, entry) {
   if (!readable) return;
   try {
     const record = JSON.parse(localStorage.getItem(storageKey) || initialSnapshot);
-    if (action === "note") {
+    if (action === "businessPlan") {
+      record.businessPlans = { ...record.businessPlans, [currentUser.value.gasType]: entry };
+      record.work = draft.work;
+      if (props.flowId === "launch") Object.assign(record, { date: draft.date, time: draft.time, model: draft.model });
+      if (props.flowId === "mission") record.start = draft.start;
+    } else if (action === "note") {
       record.dateNotes = [...(record.dateNotes || []), entry];
     } else if (action === "clear") {
+      if (record.businessPlans) delete record.businessPlans[currentUser.value.gasType];
       record.work = "";
       record.confirmedBy = "";
       if (props.flowId === "launch") {
