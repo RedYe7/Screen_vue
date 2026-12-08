@@ -1,4 +1,8 @@
 <script setup>
+import PlanningDateAxis from "./PlanningDateAxis.vue";
+import DailyWorkBoard from "./DailyWorkBoard.vue";
+import PlanningDateToolbar from "./PlanningDateToolbar.vue";
+import { ganttZoomLevels } from "../data/ganttZoomLevels";
 import { computed, ref, watch } from "vue";
 import { usePlanningPageState } from "../composables/usePlanningPageState";
 
@@ -20,8 +24,8 @@ const descriptions = {
 const addingNote = ref(false);
 const noteTitle = ref("");
 const noteDate = ref("");
-function openNote() {
-  noteDate.value = center.value || today();
+function openNote(date) {
+  noteDate.value = date || center.value || today();
   noteTitle.value = "";
   addingNote.value = true;
 }
@@ -37,8 +41,13 @@ const displayNodes = computed(() => [...nodes.value, ...(props.saved?.dateNotes 
 const today = () => new Date().toLocaleDateString("sv-SE");
 const initial = props.draft.start || today();
 const center = ref(initial);
-const span = ref(10);
+const level = ref(2);
+const span = computed(() => ganttZoomLevels[level.value].days);
 const plan = computed(() => props.saved?.businessPlans?.[currentUser.value.gasType]);
+const dayRows = computed(() => (plan.value?.rows || []).map(row => ({
+  id: row.id, timeRange: row.time, title: row.title, post: row.owner || "待分配",
+  action: plan.value.confirmed ? "已确认" : "草稿"
+})));
 const rows = ref([]);
 const message = ref("");
 watch(plan, value => {
@@ -90,8 +99,21 @@ function schedule(reorder = false) {
 const days = computed(() => Array.from({ length: span.value }, (_, index) => {
   const day = new Date((center.value || initial) + "T12:00:00");
   day.setDate(day.getDate() + index - Math.floor((span.value - 1) / 2));
-  return { label: (day.getMonth() + 1) + "/" + day.getDate(), weekday: "日一二三四五六"[day.getDay()], iso: day.toLocaleDateString("sv-SE") };
+  const dateIso = day.toLocaleDateString("sv-SE");
+  return {
+    dateIso, dayLabel: (day.getMonth() + 1) + "/" + day.getDate(), weekdayLabel: "日一二三四五六"[day.getDay()],
+    isToday: dateIso === today(), isWeekend: [0, 6].includes(day.getDay()),
+    keyNodes: displayNodes.value.filter(node => node.dateIso === dateIso),
+    leftPercent: index * 100 / span.value, widthPercent: 100 / span.value
+  };
 }));
+const visibleBars = computed(() => {
+  const entries = plan.value?.rows || (props.saved?.work ? [{ id: "record", date: props.saved.start, title: props.saved.work }] : []);
+  return entries.flatMap(row => {
+    const column = days.value.find(day => day.dateIso === row.date);
+    return column ? [{ ...row, column }] : [];
+  });
+});
 const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","model"],["任务类型","type"],["任务开始时间","start"],["任务结束时间","end"]];
 </script>
 
@@ -150,15 +172,12 @@ const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","mo
   </section>
   <section v-if="flowId === 'launch'" class="panel">
     <h3>{{ gas }}系统任务日工作安排</h3>
-    <div class="launch-day-board">
-      <div class="launch-day-header"><strong>{{ plan?.rows[0]?.date || saved?.date || "任务日待填写" }}</strong></div>
-      <div v-for="row in plan?.rows" :key="row.id" class="launch-row"><span class="launch-time">{{ row.time }}</span><strong class="launch-task">{{ row.title }}</strong><span class="launch-post">{{ row.owner || "待分配" }}</span></div>
-      <div v-if="!rows.length" class="summary-line"><span>{{ saved?.time || "—" }}</span><strong>{{ saved?.work || "暂无已保存的工作安排" }}</strong></div>
-    </div>
+    <DailyWorkBoard v-if="plan?.rows.length" :date-label="plan.rows[0].date" :rows="dayRows" />
+    <div v-else class="notice-card">{{ saved?.work || "暂无已保存的工作安排" }}</div>
   </section>
   <template v-else>
     <section class="panel"><div class="panel-head"><h3>智能流程辅助管理配置项</h3>
-        <button class="ghost" type="button" :disabled="!readable" @click="openNote">新增关键节点</button></div>
+        <button class="ghost" type="button" :disabled="!readable" @click="openNote()">新增关键节点</button></div>
       <form v-if="addingNote" class="fuel-form-grid" @submit.prevent="saveNote">
         <label class="field">备注日期<input type="date" required v-model="noteDate"></label>
         <label class="field">日期备注<input required v-model.trim="noteTitle"></label>
@@ -168,24 +187,31 @@ const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","mo
       <div v-if="!displayNodes.length" class="summary-line">暂无关键节点</div>
     </section>
     <section class="panel">
-      <div class="panel-head"><h3>{{ gas }}日历计划</h3><div class="button-row">
-        <label class="field">中心日期<input type="date" v-model="center"></label>
-        <button class="ghost" :disabled="span === 5" @click="span -= 5">放大</button><button class="ghost" :disabled="span === 30" @click="span += 5">缩小</button>
-        <button class="ghost" @click="center = today()">今日</button><button class="ghost" @click="center = initial; span = 10">重置视图</button>
-        <span class="chip">{{ span === 10 ? "旬视图" : "日期视图" }} / {{ span }} 天</span></div></div>
-      <div class="calendar-scroll"><table class="date-strip"><thead><tr><th v-for="d in days" :key="d.iso">{{ d.label }}<br>{{ d.weekday }}</th></tr></thead>
-        <tbody><tr><td v-for="d in days" :key="d.iso"><div v-for="row in plan?.rows.filter(item => item.date === d.iso)" :key="row.id" class="calendar-entry">{{ row.title }}<small v-if="row.owner"> · {{ row.owner }}</small></div>{{ !rows.length && d.iso === saved?.start ? saved.work : "" }}<div v-for="item in displayNodes.filter(node => node.dateIso === d.iso)" :key="item.id">{{ item.title }}</div></td></tr></tbody></table></div>
+      <div class="panel-head"><h3>{{ gas }}日历计划</h3><PlanningDateToolbar v-model:center="center" v-model:level="level" @today="center = today()" @reset="center = plan?.rows[0]?.date || initial; level = 2" /></div>
+      <div class="gantt-planner" :style="{ '--gantt-min-width': Math.max(760, span * 76) + 'px' }">
+        <PlanningDateAxis :cells="days" @select="openNote" />
+        <div class="gantt-body">
+          <div v-for="row in visibleBars" :key="row.id" class="gantt-row">
+            <div class="gantt-row-track" style="min-height: 58px">
+              <span v-for="cell in days" :key="cell.dateIso" class="gantt-track-cell" :class="{ weekend: cell.isWeekend, today: cell.isToday }" :style="{ left: cell.leftPercent + '%', width: cell.widthPercent + '%' }"></span>
+              <div class="gantt-plan-range-bg" :style="{ left: row.column.leftPercent + '%', width: row.column.widthPercent + '%' }" :title="row.title">
+                <span class="gantt-range-label">{{ row.title }}</span>
+                <span class="gantt-work-day-segment business-assignee" :class="{ procurement: flowId === 'fuel' }">{{ row.owner || '待分配' }}</span>
+              </div>
+            </div>
+          </div>
+          <div v-if="!visibleBars.length" class="notice-card">当前日期范围内没有计划。</div>
+        </div>
+      </div>
     </section>
   </template>
 </template>
 
 <style scoped>
 .schedule-entry { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: .8rem 0; }
-.calendar-entry { background: #264c73; border-radius: 4px; padding: .35rem; margin: .15rem; }
+.business-assignee { left: 0; bottom: 0; width: 100%; height: 1.2rem; background: #f7ec5d; }
+.business-assignee.procurement { background: #81dcf5; }
 .plan-actions { margin-top: 1rem; }
 .work-editor { margin: 1rem 0; }
-.calendar-scroll { overflow-x: auto; }
-.date-strip { table-layout: fixed; width: 100%; }
-.date-strip th, .date-strip td { min-width: 4rem; height: 3rem; overflow-wrap: anywhere; }
 .panel-head { flex-wrap: wrap; }
 </style>

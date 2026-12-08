@@ -1,4 +1,7 @@
 ﻿<script setup>
+import PlanningDateAxis from "../components/PlanningDateAxis.vue";
+import PlanningDateToolbar from "../components/PlanningDateToolbar.vue";
+import { ganttZoomLevels } from "../data/ganttZoomLevels";
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { usePlanningPageState } from "../composables/usePlanningPageState";
 
@@ -35,14 +38,6 @@ const flowPlanColorMap = {
   maintenance: "#83f0c1",
   custom: "#7da1ff"
 };
-const ganttZoomLevels = [
-  { level: 0, label: "季度", days: 90 },
-  { level: 1, label: "月", days: 31 },
-  { level: 2, label: "旬", days: 10 },
-  { level: 3, label: "周", days: 7 },
-  { level: 4, label: "三日", days: 3 },
-  { level: 5, label: "单日", days: 1 }
-];
 const ganttBaseRowHeight = 58;
 const ganttLaneHeight = 24;
 const ganttLaneTopOffset = 22;
@@ -481,10 +476,6 @@ function weekdayLabel(index) {
   return ["一", "二", "三", "四", "五", "六", "日"][index];
 }
 
-function zoomGantt(direction) {
-  const next = Math.max(0, Math.min(ganttZoomLevels.length - 1, ganttZoomLevel.value + direction));
-  ganttZoomLevel.value = next;
-}
 
 function resetGanttView() {
   ganttZoomLevel.value = 2;
@@ -2492,45 +2483,12 @@ onBeforeUnmount(() => {
             <h3>{{ activeGasLabel }}日历计划</h3>
             <div class="muted">当前仅调整展示样式：甘特图缩放只改变可见日期范围，不改变计划数据和冲突规则。</div>
           </div>
-          <div class="gantt-toolbar">
-            <label>
-              <span>中心日期</span>
-              <input v-model="ganttCenterDate" type="date">
-            </label>
-            <button class="ghost small" type="button" :disabled="ganttZoomLevel >= ganttZoomLevels.length - 1" @click="zoomGantt(1)">放大</button>
-            <button class="ghost small" type="button" :disabled="ganttZoomLevel <= 0" @click="zoomGantt(-1)">缩小</button>
-            <button class="ghost small" type="button" @click="setGanttToday">今日</button>
-            <button class="ghost small" type="button" @click="resetGanttView">重置视图</button>
-            <span class="chip active">{{ ganttZoomConfig.label }}视图 / {{ ganttZoomConfig.days }} 天</span>
-          </div>
+          <PlanningDateToolbar v-model:center="ganttCenterDate" v-model:level="ganttZoomLevel" @today="setGanttToday" @reset="resetGanttView" />
         </div>
 
         <div class="gantt-planner" :style="{ '--gantt-min-width': `${Math.max(760, ganttVisibleRange.visibleDays * 76)}px` }">
           <template v-if="!isSingleDayGantt">
-            <div class="gantt-date-axis">
-              <button
-                v-for="cell in ganttDateColumns"
-                :key="cell.dateIso"
-                class="gantt-date-cell"
-                :class="{ today: cell.isToday, weekend: cell.isWeekend, holiday: Boolean(cell.holidayLabel), 'has-key-node': cell.keyNodes.length }"
-                :style="ganttAxisCellStyle(cell)"
-                type="button"
-                @click="openKeyNodeModal(cell.dateIso)"
-              >
-                <strong>{{ cell.dayLabel }}</strong>
-                <span>{{ cell.weekdayLabel }}</span>
-                <small v-if="cell.holidayLabel">{{ cell.holidayLabel }}</small>
-                <em
-                  v-for="node in cell.keyNodes.slice(0, 2)"
-                  :key="node.id"
-                  class="gantt-key-node"
-                  :class="{ blocking: node.blockScheduling }"
-                  @click.stop="openKeyNodeModal(cell.dateIso, node)"
-                >
-                  {{ node.isGlobal ? "全局" : "关键" }}
-                </em>
-              </button>
-            </div>
+            <PlanningDateAxis :cells="ganttDateColumns" @select="openKeyNodeModal" />
 
             <div class="gantt-body">
               <div v-for="row in ganttVisiblePlanRows" :key="row.id" class="gantt-row" :style="{ minHeight: `${row.rowHeight}px` }">

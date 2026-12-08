@@ -1,4 +1,5 @@
 <script setup>
+import DailyWorkBoard from "../components/DailyWorkBoard.vue";
 import { computed, reactive, ref, watch } from "vue";
 import { usePlanningPageState } from "../composables/usePlanningPageState";
 
@@ -313,19 +314,7 @@ function confirmClearGeneratedPlans() {
           </div>
         </div>
 
-        <div class="launch-day-board">
-          <div class="launch-day-header">
-            <strong>{{ formatDisplayDate(commanderForm.launchDate) }}</strong>
-            <span>{{ visibleGasPacket.weatherNote }}</span>
-          </div>
-
-          <div v-for="row in scheduleRows" :key="row.id" class="launch-row">
-            <div class="launch-time">{{ row.timeRange }}</div>
-            <div class="launch-task">{{ row.title }}</div>
-            <div class="launch-post">{{ row.post }}</div>
-            <div class="launch-action">{{ row.action }}</div>
-          </div>
-        </div>
+        <DailyWorkBoard :date-label="formatDisplayDate(commanderForm.launchDate)" :note="visibleGasPacket.weatherNote" :rows="scheduleRows" />
 
         <div class="launch-strategy-card">
           <strong>常规在线供气保障策略</strong>
