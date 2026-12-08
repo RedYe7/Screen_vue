@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { usePlatformState } from "../composables/usePlatformState";
 
 import TaskCreateDialog from "../components/TaskCreateDialog.vue";
+import TaskFlowNav from "../components/TaskFlowNav.vue";
 import NewTaskForm from "../components/NewTaskForm.vue";
 import { planningTasks, workflowCards } from "../data/planningTasks";
 
@@ -16,6 +17,12 @@ const requestedFlow = computed(() => workflowCards.find(card => card.id === rout
 function selectTask(task) {
   if (requestedFlow.value) return openFlow(task, requestedFlow.value);
   router.replace({ name: "planning", query: expandedTask.value === task.id ? {} : { task: task.id } });
+}
+
+async function collapseTaskSide() {
+  const id = expandedTask.value;
+  await router.replace({ name: "planning" });
+  document.getElementById(`task-toggle-${id}`)?.focus();
 }
 
 function openFlow(task, card) {
@@ -264,11 +271,11 @@ function describeNodeScope(node) {
           <tr><th scope="col">任务编号</th><th scope="col">任务名称</th><th scope="col">操作</th></tr>
         </thead>
         <tbody v-for="task in planningTasks" :key="task.id">
-          <tr class="task-summary" @click="selectTask(task)">
+          <tr class="task-summary" :class="{ selected: expandedTask === task.id }" @click="selectTask(task)">
             <td>{{ task.code }}</td>
             <th scope="row">{{ task.name }}</th>
             <td>
-              <button type="button" class="ghost small" :aria-expanded="requestedFlow ? undefined : expandedTask === task.id"
+              <button :id="`task-toggle-${task.id}`" type="button" class="ghost small" :aria-expanded="requestedFlow ? undefined : expandedTask === task.id"
                 @click.stop="selectTask(task)">
                 {{ requestedFlow ? "进入专项" : expandedTask === task.id ? "收起" : "展开" }}
               </button>
@@ -276,25 +283,21 @@ function describeNodeScope(node) {
           </tr>
           <tr v-if="!engineer && expandedTask === task.id">
             <td colspan="3">
-              <div class="workflow-selector">
-                <button v-for="card in workflowCards" :key="card.id" type="button" class="workflow-link-card" @click="openFlow(task, card)">
-                  <strong>{{ card.title }}</strong>
-                  <span>进入专项流程</span>
-                </button>
-              </div>
+              <TaskFlowNav :task="task" />
             </td>
           </tr>
         </tbody>
       </table>
         <aside v-if="engineer && selectedTask" class="task-side" :aria-label="selectedTask.name + '专项流程'">
-          <div class="panel-head"><h3>{{ selectedTask.name }} · 专项流程</h3>
-            <button type="button" class="ghost small" @click="selectTask(selectedTask)">收起</button>
-          </div>
-          <div class="workflow-selector">
-            <button v-for="card in workflowCards" :key="card.id" type="button" class="workflow-link-card" @click="openFlow(selectedTask, card)">
-              <strong>{{ card.title }}</strong><span>进入专项流程</span>
+          <div class="task-side-heading">
+            <h3>{{ selectedTask.name }} <small>/ 专项流程</small></h3>
+            <button class="task-side-close" type="button" title="收起专项面板" aria-label="收起专项面板" @click="collapseTaskSide">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M16 4v16 M8 9l3 3-3 3" />
+              </svg>
             </button>
           </div>
+          <TaskFlowNav :task="selectedTask" />
         </aside>
       </div>
     </section>
@@ -488,11 +491,14 @@ function describeNodeScope(node) {
 .task-table thead th:last-child, .task-summary td:last-child { text-align: right; }
 .task-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; }
 .task-side { padding: 16px; border: 1px solid var(--ui-border); background: var(--ui-bg-panel); }
-.task-side .workflow-selector { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#app .task-table .task-summary.selected { background: var(--ui-table-detail-open-row); box-shadow: inset 3px 0 var(--ui-primary); }
+.task-side-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--ui-divider); }
+.task-side-heading h3 { margin: 0; font-size: 18px; color: var(--ui-text-primary); overflow-wrap: anywhere; }
+.task-side-heading small { color: var(--ui-text-secondary); font-size: 14px; font-weight: 400; }
+.task-side-close { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; color: var(--ui-text-secondary); background: transparent; border: 0; cursor: pointer; }
+.task-side-close:hover { color: white; background: var(--ui-menu-interactive-bg); }
 @media (max-width: 900px) {
   .task-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .task-side { padding: 8px; }
-  .task-side .workflow-selector { grid-template-columns: 1fr; }
-  .task-side .workflow-link-card { padding: 8px; overflow-wrap: anywhere; }
 }
 </style>
