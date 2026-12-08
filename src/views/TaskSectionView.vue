@@ -20,7 +20,7 @@ const { currentUser, showToast } = usePlatformState();
 
 const engineerOverview = computed(() => currentUser.value?.role === "engineer" && props.flowId !== "fuel");
 
-const commanderView = computed(() => currentUser.value?.role === "commander" && props.flowId !== "fuel");
+const commanderView = computed(() => currentUser.value?.role === "commander");
 const pageTitle = computed(() => commanderView.value && props.flowId === "mission" ? "任务工作流程自主规划" : section.title);
 
 function save() {

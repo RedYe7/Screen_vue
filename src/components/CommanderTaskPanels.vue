@@ -1,0 +1,82 @@
+<script setup>
+import { computed, ref } from "vue";
+import { usePlanningPageState } from "../composables/usePlanningPageState";
+
+const props = defineProps(["flowId", "draft", "saved", "error", "readable"]);
+defineEmits(["save"]);
+const { currentUser, globalKeyNodes } = usePlanningPageState();
+const gas = computed(() => currentUser.value.gasTypeLabel);
+const medium = computed(() => props.draft.media.find(row => row.name === gas.value));
+const nodes = computed(() => globalKeyNodes.value.filter(node =>
+  (!node.scopeFlowIds?.length || node.scopeFlowIds.includes("all") || node.scopeFlowIds.includes(props.flowId)) &&
+  (!node.gasTypes?.length || node.gasTypes.includes("all") || node.gasTypes.includes(currentUser.value.gasType))
+));
+const today = () => new Date().toLocaleDateString("sv-SE");
+const initial = props.draft.start || today();
+const center = ref(initial);
+const span = ref(10);
+const days = computed(() => Array.from({ length: span.value }, (_, index) => {
+  const day = new Date((center.value || initial) + "T12:00:00");
+  day.setDate(day.getDate() + index - Math.floor((span.value - 1) / 2));
+  return { label: (day.getMonth() + 1) + "/" + day.getDate(), weekday: "日一二三四五六"[day.getDay()], iso: day.toLocaleDateString("sv-SE") };
+}));
+const fields = [["任务名称","name"],["任务代号","code"],["HJ 型号","model"],["任务类型","type"],["任务开始时间","start"],["任务结束时间","end"]];
+</script>
+
+<template>
+  <section class="panel fuel-role-summary">
+    <div class="panel-head">
+      <h3>{{ flowId === "fuel" ? "任务信息与测算数据" : flowId === "launch" ? "任务日规划输入" : "任务工作流程自主规划" }}</h3>
+      <span class="chip active">{{ currentUser.roleLabel }} / {{ gas }}</span>
+    </div>
+    <template v-if="flowId === 'fuel'">
+      <div class="fuel-task-meta-grid">
+        <div v-for="[label,key] in fields" :key="key" class="summary-line"><span>{{ label }}</span><strong>{{ draft[key] || "—" }}</strong></div>
+      </div>
+      <table v-table-layout class="fuel-report-table">
+        <thead><tr><th v-for="label in ['介质类型','任务场景','需求量','生产量','保障量','库存量']" :key="label">{{ label }}</th></tr></thead>
+        <tbody><tr><td>{{ gas }}</td><td>{{ draft.type }}</td><td v-for="i in 4" :key="i">{{ medium?.values[i-1] === '' ? '—' : medium?.values[i-1] ?? '—' }}</td></tr></tbody>
+      </table>
+    </template>
+    <form v-else @submit.prevent="$emit('save')">
+      <div v-if="flowId === 'launch'" class="fuel-form-grid">
+        <label class="field">任务日<input type="date" v-model="draft.date"></label>
+        <label class="field">当天任务时间<input type="time" v-model="draft.time"></label>
+        <label class="field">任务型号<input v-model="draft.model"></label>
+      </div>
+      <details class="work-editor"><summary>编辑工作内容</summary><label v-if="flowId === 'mission'" class="field">记录日期<input type="date" v-model="draft.start"></label><label class="field">工作内容<textarea v-model="draft.work" rows="3"></textarea></label></details>
+      <div class="button-row"><button class="button" :disabled="!readable">保存表单</button><span class="chip">记录状态：{{ saved ? "已保存" : "未保存" }}</span></div>
+    </form>
+    <span v-if="error" role="alert">{{ error }}</span>
+  </section>
+  <section v-if="flowId === 'launch'" class="panel">
+    <h3>{{ gas }}系统任务日工作安排</h3>
+    <div class="launch-day-board">
+      <div class="launch-day-header"><strong>{{ saved?.date || "任务日待填写" }}</strong></div>
+      <div class="summary-line"><span>{{ saved?.time || "—" }}</span><strong>{{ saved?.work || "暂无已保存的工作安排" }}</strong></div>
+    </div>
+  </section>
+  <template v-else>
+    <section class="panel"><h3>智能流程辅助管理配置项</h3>
+      <div v-for="node in nodes" :key="node.id" class="summary-line"><span>{{ node.title }}</span><strong>{{ node.dateIso }}</strong></div>
+      <div v-if="!nodes.length" class="summary-line">暂无关键节点</div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h3>{{ gas }}日历计划</h3><div class="button-row">
+        <label class="field">中心日期<input type="date" v-model="center"></label>
+        <button class="ghost" :disabled="span === 5" @click="span -= 5">放大</button><button class="ghost" :disabled="span === 30" @click="span += 5">缩小</button>
+        <button class="ghost" @click="center = today()">今日</button><button class="ghost" @click="center = initial; span = 10">重置视图</button>
+        <span class="chip">{{ span }} 天</span></div></div>
+      <div class="calendar-scroll"><table class="date-strip"><thead><tr><th v-for="d in days" :key="d.iso">{{ d.label }}<br>{{ d.weekday }}</th></tr></thead>
+        <tbody><tr><td v-for="d in days" :key="d.iso">{{ d.iso === saved?.start ? saved.work : "" }}</td></tr></tbody></table></div>
+    </section>
+  </template>
+</template>
+
+<style scoped>
+.work-editor { margin: 1rem 0; }
+.calendar-scroll { overflow-x: auto; }
+.date-strip { table-layout: fixed; width: 100%; }
+.date-strip th, .date-strip td { min-width: 4rem; height: 3rem; overflow-wrap: anywhere; }
+.panel-head { flex-wrap: wrap; }
+</style>
