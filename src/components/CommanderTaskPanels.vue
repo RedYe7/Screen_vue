@@ -129,9 +129,16 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
         <div v-for="[label,key] in fields" :key="key" class="summary-line"><span>{{ label }}</span><strong>{{ displayedInfo[key] || "—" }}</strong></div>
       </div>
       <table v-table-layout class="fuel-report-table">
-        <caption v-if="receipt">商业物料记录（手工录入）</caption>
-        <thead><tr><th v-for="label in ['物料类别','业务场景','需求量','生产量','储备量','库存量']" :key="label">{{ label }}</th></tr></thead>
-        <tbody><tr><td>物料 {{ gas?.slice(-1) }}</td><td>{{ displayedInfo.type || "—" }}</td><td v-for="i in 4" :key="i">{{ medium?.values[i-1] === '' ? '—' : medium?.values[i-1] ?? '—' }}</td></tr></tbody>
+        <caption v-if="receipt">系统工程师下发报表</caption>
+        <thead><tr><th v-for="label in ['物料类别','业务场景','需求量','生产量',receipt ? '保障量' : '储备量','库存量']" :key="label">{{ label }}</th></tr></thead>
+        <tbody v-if="receipt">
+          <tr v-for="row in receipt.rows" :key="row.id">
+            <td>{{ row.gasLabel || gas }}</td><td>{{ row.scene }}</td>
+            <td v-for="key in ['demand', 'production', 'guarantee', 'stock']" :key="key">{{ row[key] ?? "—" }}</td>
+          </tr>
+          <tr v-if="!receipt.rows.length"><td colspan="6">{{ receipt.received ? "本次下发没有当前业务组的明细" : "暂无已下发明细" }}</td></tr>
+        </tbody>
+        <tbody v-else><tr><td>物料 {{ gas?.slice(-1) }}</td><td>{{ displayedInfo.type || "—" }}</td><td v-for="i in 4" :key="i">{{ medium?.values[i-1] === '' ? '—' : medium?.values[i-1] ?? '—' }}</td></tr></tbody>
       </table>
     </template>
     <template v-else>

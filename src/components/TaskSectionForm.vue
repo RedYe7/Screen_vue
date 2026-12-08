@@ -13,11 +13,12 @@ const receipt = computed(() => {
   if (!props.commanderView || props.task.id !== "existing" || props.flowId !== "fuel") return null;
   const packet = fuelPlanningPacket.value;
   if (packet.status !== "dispatched" || !packet.gasPackets?.[currentUser.value.gasType]?.dispatched) {
-    return { received: false };
+    return { received: false, rows: [] };
   }
   const info = packet.taskInfo;
   return {
     received: true,
+    rows: packet.reportRows.filter(row => row.gasType === currentUser.value.gasType),
     fields: { name: info.taskName, code: info.taskCode, type: info.taskType, start: info.startDate, end: info.endDate }
   };
 });
