@@ -1,7 +1,7 @@
-<script setup>
+﻿<script setup>
 import { computed } from "vue";
 import { usePlatformState } from "../composables/usePlatformState";
-import { planningTitle, workflowCards } from "../data/planningTasks";
+import { workflowCards } from "../data/planningTasks";
 
 const props = defineProps({ task: { type: Object, required: true } });
 defineEmits(["close", "open-flow"]);
@@ -34,7 +34,7 @@ const sections = computed(() => {
       for (const row of draft?.businessPlans?.[gas]?.rows || []) names.push(row.title);
       if (names.length) groups.push({ gas, label, names });
     }
-    return { card, title: planningTitle(card, user?.role), groups };
+    return { card, title: card.title.replace(/规划$/, "计划"), groups };
   });
 });
 </script>
@@ -46,17 +46,19 @@ const sections = computed(() => {
         <button type="button" @click="$emit('close')">关闭</button>
       </header>
       <div class="plan-list-scroll">
-        <table aria-label="计划清单">
-          <thead><tr><th scope="col">名称</th></tr></thead>
-          <tbody v-for="section in sections" :key="section.card.id">
-            <tr><th scope="rowgroup" class="flow"><button type="button" @click="$emit('open-flow', section.card)">{{ section.title }}</button></th></tr>
-            <template v-for="group in section.groups" :key="group.gas">
-              <tr><th class="group">{{ group.label }}</th></tr>
-              <tr v-for="(name, i) in group.names" :key="i"><td>{{ name }}</td></tr>
-            </template>
-            <tr v-if="!section.groups.length"><td class="empty">暂无计划</td></tr>
-          </tbody>
-        </table>
+        <div class="list-heading">名称</div>
+        <section v-for="section in sections" :key="section.card.id" class="plan-section">
+          <h3>
+            <button type="button" @click="$emit('open-flow', section.card)">{{ section.title }}</button>
+          </h3>
+          <div v-for="group in section.groups" :key="group.gas" class="item-group">
+            <h4 v-if="currentUser?.role === 'engineer'">{{ group.label }}</h4>
+            <ul :aria-label="section.title + ' · ' + group.label">
+              <li v-for="(name, i) in group.names" :key="i">{{ name }}</li>
+            </ul>
+          </div>
+          <p v-if="!section.groups.length" class="empty">暂无计划</p>
+        </section>
       </div>
   </aside>
 </template>
@@ -67,12 +69,14 @@ header { display: flex; justify-content: space-between; align-items: center; mar
 h2 { margin: 0 0 .25rem; }
 small, .empty { color: #a6b9d3; }
 .plan-list-scroll { max-height: 60vh; overflow: auto; border: 1px solid #324867; }
-table { width: 100%; border-collapse: collapse; }
-th, td { padding: .55rem .75rem; border-bottom: 1px solid #314460; text-align: left; overflow-wrap: anywhere; }
-thead th { position: sticky; top: 0; background: #243c66; text-align: center; }
-.flow { background: #203553; }
-.flow button { background: transparent; color: inherit; font: inherit; padding: 0; border: 0; text-align: left; cursor: pointer; }
-.flow button:hover { text-decoration: underline; }
-.group { padding-left: 1.75rem; }
-td { padding-left: 2.75rem; }
+.list-heading { position: sticky; top: 0; z-index: 1; background: #192d51; color: #a6c5e9; padding: .45rem; text-align: center; }
+.plan-section h3 { margin: 0; background: #253d61; border-left: 3px solid #65c6e5; }
+.plan-section h3 button { display: block; width: 100%; padding: .55rem .75rem; text-align: left; color: #edf5ff; font-size: 1rem; font-weight: 650; background: transparent; border: 0; cursor: pointer; }
+.plan-section h3 button:hover { text-decoration: underline; }
+.item-group h4 { margin: 0; padding: .45rem 1.5rem; color: #b5cee9; font-size: .9rem; background: #182d49; }
+.item-group ul { list-style: none; margin: 0 0 0 1.5rem; padding: 0; border-left: 1px solid #37516e; }
+.item-group h4 + ul { margin-left: 2.5rem; }
+.item-group li { position: relative; padding: .4rem 1rem; border-bottom: 1px solid #283c56; overflow-wrap: anywhere; }
+.item-group li::before { content: ""; position: absolute; left: 0; top: 50%; width: .55rem; border-top: 1px solid #37516e; }
+.plan-section .empty { margin: 0; padding: .45rem 1.5rem; font-size: .85rem; }
 </style>
