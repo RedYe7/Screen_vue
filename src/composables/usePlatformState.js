@@ -168,7 +168,7 @@ function createFuelGasPacket() {
   };
 }
 
-function createDefaultFuelPacket() {
+export function createDefaultFuelPacket() {
   return {
     status: "idle",
     lastUpdatedAt: "",
@@ -218,7 +218,7 @@ function createGenericPlanningGasPacket() {
   };
 }
 
-function createGenericPlanningPacket() {
+export function createGenericPlanningPacket() {
   return {
     mission: {
       lastUpdatedAt: "",

@@ -272,7 +272,7 @@ function describeNodeScope(node) {
               <div class="workflow-selector">
                 <button v-for="card in workflowCards" :key="card.id" type="button" class="workflow-link-card" @click="openFlow(task, card)">
                   <strong>{{ card.title }}</strong>
-                  <span>{{ task.id === "existing" ? "进入专项流程" : "查看专项记录" }}</span>
+                  <span>进入专项流程</span>
                 </button>
               </div>
             </td>

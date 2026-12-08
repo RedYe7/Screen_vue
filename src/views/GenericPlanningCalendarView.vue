@@ -1,6 +1,6 @@
 ﻿<script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
-import { usePlatformState } from "../composables/usePlatformState";
+import { usePlanningPageState } from "../composables/usePlanningPageState";
 
 const props = defineProps({
   flowId: {
@@ -18,7 +18,7 @@ const {
   fuelPlanningToday,
   saveGenericFlowCalendar,
   showToast
-} = usePlatformState();
+} = usePlanningPageState();
 
 const TODAY_ISO = fuelPlanningToday || "2026-04-18";
 

@@ -1,8 +1,8 @@
 <script setup>
 import { computed, reactive, ref, watch } from "vue";
-import { usePlatformState } from "../composables/usePlatformState";
+import { usePlanningPageState } from "../composables/usePlanningPageState";
 
-const { currentUser, genericPlanningPackets, globalKeyNodes, fuelPlanningToday, saveGenericFlowCalendar, showToast } = usePlatformState();
+const { currentUser, genericPlanningPackets, globalKeyNodes, fuelPlanningToday, saveGenericFlowCalendar, showToast } = usePlanningPageState();
 
 const TODAY_ISO = fuelPlanningToday || "2026-04-18";
 
