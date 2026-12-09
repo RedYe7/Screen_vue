@@ -2396,7 +2396,7 @@ onBeforeUnmount(() => {
 
     <template v-else>
       <section class="panel fuel-role-summary">
-        <div class="panel-head">
+        <div v-if="currentUser?.role !== 'commander'" class="panel-head">
           <div>
             <h3>{{ pageTitle }}</h3>
             <div class="muted">{{ flowConfig.description }}</div>

@@ -19,11 +19,6 @@ const nodes = computed(() => globalKeyNodes.value.filter(node =>
   (!node.scopeFlowIds?.length || node.scopeFlowIds.includes("all") || node.scopeFlowIds.includes(props.flowId)) &&
   (!node.gasTypes?.length || node.gasTypes.includes("all") || node.gasTypes.includes(currentUser.value.gasType))
 ));
-const descriptions = {
-  fuel: "查看项目物料信息，按需登记采购、询价和到货工作。",
-  mission: "查看当前任务的日历计划和已保存的工作记录。",
-  launch: "选择派工日期和开始时间，生成工作项后可逐项指定负责人。"
-};
 const addingNote = ref(false);
 const initialNode = ref(null);
 const noteDate = ref("");
@@ -148,12 +143,8 @@ const calendarPlan = computed(() => {
 
 <template>
   <section class="panel fuel-role-summary">
-    <div class="panel-head">
-      <div><h3>{{ planningTitle(flowId) }}</h3><div class="muted">{{ descriptions[flowId] }}</div></div>
-      <span class="chip active">{{ currentUser.roleLabel }} / 业务组 {{ gas?.slice(-1) }}</span>
-    </div>
+    <FlowPlanTemplate :flow-id="flowId" :calendar-groups="templateGroups" :save-names="saveTemplateNames" />
     <template v-if="flowId === 'fuel'">
-      <div v-if="receipt" class="notice-card" role="status">{{ receipt.received ? "已收到系统工程师下发的任务信息" : "等待系统工程师向当前业务组下发任务信息" }}</div>
       <table v-table-layout class="fuel-report-table">
         <caption v-if="receipt">系统工程师下发报表</caption>
         <thead><tr><th v-for="label in ['物料类别','业务场景','需求量','生产量',receipt ? '保障量' : '储备量','库存量']" :key="label">{{ label }}</th></tr></thead>
@@ -162,7 +153,7 @@ const calendarPlan = computed(() => {
             <td>{{ row.gasLabel || gas }}</td><td>{{ row.scene }}</td>
             <td v-for="key in ['demand', 'production', 'guarantee', 'stock']" :key="key">{{ row[key] ?? "—" }}</td>
           </tr>
-          <tr v-if="!receipt.rows.length"><td colspan="6">{{ receipt.received ? "本次下发没有当前业务组的明细" : "暂无已下发明细" }}</td></tr>
+          <tr v-if="!receipt.rows.length"><td colspan="6">{{ receipt.received ? "本次下发没有当前业务组的明细" : "等待系统工程师向当前业务组下发任务信息" }}</td></tr>
         </tbody>
         <tbody v-else><tr><td>物料 {{ gas?.slice(-1) }}</td><td>{{ displayedInfo.type || "—" }}</td><td v-for="i in 4" :key="i">{{ medium?.values[i-1] === '' ? '—' : medium?.values[i-1] ?? '—' }}</td></tr></tbody>
       </table>
@@ -182,7 +173,7 @@ const calendarPlan = computed(() => {
       <span class="chip">计划状态：{{ plan?.confirmed ? "已确认" : rows.length ? "草稿" : "未生成" }}</span>
     </div>
     <p v-if="message" role="alert">{{ message }}</p>
-    <FlowPlanTemplate :flow-id="flowId" :calendar-groups="templateGroups" :save-names="saveTemplateNames" />
+
     <details class="work-editor">
       <summary>排程与工作记录</summary>
     <details v-if="rows.length" class="work-editor">
