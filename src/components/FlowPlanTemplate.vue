@@ -101,6 +101,7 @@ const groups = computed(() => {
     return { gas: key, label: all ? labels[key] : "", names, roots, calendar };
   });
 });
+defineExpose({ workNames: gas => groups.value.find(group => group.gas === gas)?.roots.map(root => root.name) || [] });
 watch([taskKey, () => props.flowId], () => { editing.value = null; });
 function edit(group) {
   snapshot.value = JSON.stringify(group.names);

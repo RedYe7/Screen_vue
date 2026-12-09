@@ -40,42 +40,71 @@ const center = ref(initial);
 const level = ref(2);
 const span = computed(() => ganttZoomLevels[level.value].days);
 const plan = computed(() => props.saved?.businessPlans?.[currentUser.value.gasType]);
-const templateGroups = computed(() => [{ gas: currentUser.value.gasType, names: (plan.value?.rows || []).map(row => row.title) }]);
+const rows = computed(() => {
+  if (plan.value?.rows) return plan.value.rows;
+  const legacy = props.saved?.work || "";
+  return legacy.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map((title, index) => ({
+    id: "legacy-" + index, title, date: props.saved.date || props.saved.start || initial,
+    time: props.flowId === "launch" ? props.saved.time || "09:00" : "", owner: "", priority: 2
+  }));
+});
+const template = ref(null);
+const templateGroups = computed(() => [{ gas: currentUser.value.gasType, names: rows.value.map(row => row.title) }]);
 function saveTemplateNames(gasType, items) {
   const saved = plan.value;
-  if (!props.readable || gasType !== currentUser.value.gasType || !saved?.rows) return false;
+  if (!props.readable || gasType !== currentUser.value.gasType || !rows.value.length) return false;
   return props.updateRecord("businessPlan", {
     ...saved, confirmed: false, rows: items.map(item => {
       const row = item.source === null ? {
-        id: item.key, date: saved.rows.at(-1)?.date || initial, time: props.flowId === "launch" ? props.draft.time || "09:00" : "",
+        id: item.key, date: rows.value.at(-1)?.date || initial, time: props.flowId === "launch" ? props.draft.time || "09:00" : "",
         owner: "", priority: 2
-      } : saved.rows[item.source];
+      } : rows.value[item.source];
       return { ...row, title: item.name.trim() };
     })
   });
 }
-const dayRows = computed(() => (plan.value?.rows || []).map(row => ({
-  id: row.id, timeRange: row.time, title: row.title, post: row.owner || "待分配",
-  action: plan.value.confirmed ? "已确认" : "草稿"
-})));
-const rows = ref([]);
+const dailyBoards = computed(() => {
+  const dates = new Map();
+  for (const row of rows.value) {
+    if (!dates.has(row.date)) dates.set(row.date, []);
+    dates.get(row.date).push({ id: row.id, timeRange: row.time, title: row.title,
+      post: row.owner || "待分配", action: plan.value?.confirmed ? "已确认" : "草稿" });
+  }
+  return [...dates].sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, work]) => ({ date, work: work.sort((a, b) => (a.timeRange || "").localeCompare(b.timeRange || "")) }));
+});
 const message = ref("");
-watch(plan, value => {
-  rows.value = (value?.rows || []).map(row => ({ ...row }));
+watch(() => rows.value[0]?.id, () => {
   if (rows.value.length) center.value = rows.value[0].date;
 }, { immediate: true });
 
-const businessSteps = {
-  fuel: ["采购需求登记", "供应商询价", "到货登记"],
-  mission: ["需求核对", "工作交付", "验收归档"],
-  launch: ["当日工作交接", "办理业务", "当日工作汇总"]
-};
+const dialog = ref(null);
+const editing = ref(null);
+function openWork(id) {
+  const row = rows.value.find(item => item.id === id);
+  if (!row || !props.readable) return;
+  editing.value = { ...row, priority: row.priority ?? 2 };
+  dialog.value.showModal();
+}
 function persist(rowsToSave, confirmed = false) {
   if (!rowsToSave.length || rowsToSave.some(row => !row.title.trim() || !row.date || (props.flowId === "launch" && !row.time))) {
     message.value = "请填写工作项、日期和当天派工时间。";
+    return false;
+  }
+  const saved = props.updateRecord("businessPlan", { ...plan.value, rows: rowsToSave, confirmed });
+  if (saved) message.value = "";
+  return saved;
+}
+function saveWork() {
+  const { id, owner, date, time, priority } = editing.value;
+  if (!rows.value.some(row => row.id === id)) {
+    message.value = "当前工作项已移除，请关闭后重新选择。";
     return;
   }
-  if (props.updateRecord("businessPlan", { rows: rowsToSave, confirmed })) message.value = "";
+  if (persist(rows.value.map(row => row.id === id ? { ...row, owner: owner?.trim() || "", date, time, priority } : row))) {
+    center.value = date;
+    dialog.value.close();
+  }
 }
 function place(items, startDate, startTime, skipWeekends) {
   const day = new Date(startDate + "T12:00:00");
@@ -89,18 +118,21 @@ function place(items, startDate, startTime, skipWeekends) {
       while ([0, 6].includes(day.getDay())) day.setDate(day.getDate() + 1);
     }
     const date = day.toLocaleDateString("sv-SE");
-    const time = props.flowId === "launch" ? String(hours + i).padStart(2, "0") + ":" + String(minutes).padStart(2, "0") : "";
+    const time = props.flowId === "launch" ? String(hours + i).padStart(2, "0") + ":" + String(minutes).padStart(2, "0") : item.time || "";
     if (props.flowId !== "launch") day.setDate(day.getDate() + 1);
     return { ...item, date, time };
   });
 }
 function schedule(reorder = false) {
   const dayFlow = props.flowId === "launch";
-  const textLines = props.draft.work.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  const titles = textLines.length ? textLines : businessSteps[props.flowId];
+  const titles = template.value.workNames(currentUser.value.gasType);
+  if (!reorder && !titles.length) {
+    message.value = "请先在模板中新增工作项。";
+    return;
+  }
   if (!reorder && rows.value.length && !window.confirm("重新生成会替换当前专项的排程，是否继续？")) return;
   const items = reorder ? [...rows.value].sort((a, b) => a.priority - b.priority)
-    : titles.map(title => ({ id: crypto.randomUUID(), title, owner: "", priority: 2 }));
+    : titles.map(title => ({ id: crypto.getRandomValues(new Uint32Array(4)).join("-"), title, owner: "", priority: 2 }));
   const start = dayFlow ? props.draft.date || today() : props.draft.start || today();
   const placed = place(items, start, props.draft.time || "09:00", reorder);
   if (placed) persist(placed);
@@ -122,7 +154,7 @@ const planTitle = computed(() => {
   return taskName + " · " + planningTitle(props.flowId);
 });
 const calendarPlan = computed(() => {
-  const entries = plan.value?.rows || (props.saved?.work ? [{ id: "record", date: props.saved.start, title: props.saved.work }] : []);
+  const entries = rows.value;
   const byDate = new Map();
   for (const entry of entries) {
     if (!entry.date) continue;
@@ -143,7 +175,7 @@ const calendarPlan = computed(() => {
 
 <template>
   <section class="panel fuel-role-summary">
-    <FlowPlanTemplate :flow-id="flowId" :calendar-groups="templateGroups" :save-names="saveTemplateNames" />
+    <FlowPlanTemplate ref="template" :flow-id="flowId" :calendar-groups="templateGroups" :save-names="saveTemplateNames" />
     <template v-if="flowId === 'fuel'">
       <table v-table-layout class="fuel-report-table">
         <caption v-if="receipt">系统工程师下发报表</caption>
@@ -174,33 +206,13 @@ const calendarPlan = computed(() => {
     </div>
     <p v-if="message" role="alert">{{ message }}</p>
 
-    <details class="work-editor">
-      <summary>排程与工作记录</summary>
-    <details v-if="rows.length" class="work-editor">
-      <summary>调整排程（{{ rows.length }} 项）</summary>
-      <div v-for="row in rows" :key="row.id" class="schedule-entry">
-        <label class="field">工作项<input v-model="row.title"></label>
-        <label class="field">负责人<input v-model="row.owner" placeholder="待分配"></label>
-        <label class="field">日期<input type="date" v-model="row.date" :readonly="flowId === 'launch'"></label>
-        <label v-if="flowId === 'launch'" class="field">时间<input type="time" v-model="row.time"></label>
-        <label class="field">优先级<select v-model.number="row.priority"><option :value="1">高</option><option :value="2">普通</option><option :value="3">低</option></select></label>
-      </div>
-      <button class="button" @click="persist(rows)">保存草稿</button>
-    </details>
-    <details class="work-editor">
-      <summary>编辑工作记录</summary>
-      <form @submit.prevent="updateRecord('save')">
-        <label v-if="flowId === 'mission'" class="field">记录日期<input type="date" v-model="draft.start"></label>
-        <label class="field">工作内容（每行一项）<textarea v-model="draft.work" rows="3"></textarea></label>
-        <div class="button-row"><button class="button" :disabled="!readable">保存表单</button><span class="chip">{{ saved ? "已保存" : "未保存" }}</span></div>
-      </form>
-    </details>
-    </details>
     <span v-if="error" role="alert">{{ error }}</span>
   </section>
   <section v-if="flowId === 'launch'" class="panel">
     <h3>当日派工单</h3>
-    <DailyWorkBoard v-if="plan?.rows.length" :date-label="plan.rows[0].date" :rows="dayRows" />
+    <template v-if="dailyBoards.length">
+      <DailyWorkBoard v-for="board in dailyBoards" :key="board.date" :date-label="board.date" :rows="board.work" :editable="readable" @edit="openWork" />
+    </template>
     <div v-else class="notice-card">{{ saved?.work || "暂无已保存的工作安排" }}</div>
   </section>
   <template v-else>
@@ -226,8 +238,8 @@ const calendarPlan = computed(() => {
                 <strong class="gantt-range-label" :title="planTitle">{{ planTitle }}</strong>
                 <div class="work-columns" :style="{ gridTemplateColumns: 'repeat(' + calendarPlan.columns.length + ', minmax(0, 1fr))' }">
                   <div v-for="column in calendarPlan.columns" :key="column.date" class="work-stack">
-                    <span v-for="item in column.work" :key="item.id" class="gantt-work-day-segment business-work" :class="{ procurement: flowId === 'fuel' }"
-                      :title="[column.date, item.title, item.owner || '待分配'].join(' · ')">{{ item.title }}</span>
+                    <button type="button" :disabled="!readable" @click="openWork(item.id)" v-for="item in column.work" :key="item.id" class="gantt-work-day-segment business-work" :class="{ procurement: flowId === 'fuel' }"
+                      :title="[column.date, item.title, item.owner || '待分配'].join(' · ')">{{ item.title }}</button>
                   </div>
                 </div>
               </div>
@@ -238,13 +250,29 @@ const calendarPlan = computed(() => {
       </div>
     </section>
   </template>
+  <dialog ref="dialog" class="work-dialog" aria-labelledby="work-edit-title" @close="editing = null">
+    <form v-if="editing" @submit.prevent="saveWork">
+      <h3 id="work-edit-title">{{ editing.title }}</h3>
+      <div class="work-fields">
+        <label class="field">负责人<input v-model="editing.owner" placeholder="待分配"></label>
+        <label class="field">日期<input v-model="editing.date" type="date" required></label>
+        <label class="field">时间<input v-model="editing.time" type="time" :required="flowId === 'launch'"></label>
+        <label class="field">优先级<select v-model.number="editing.priority"><option :value="1">高</option><option :value="2">普通</option><option :value="3">低</option></select></label>
+      </div>
+      <p v-if="error || message" role="alert">{{ error || message }}</p>
+      <div class="button-row"><button type="button" class="ghost" @click="dialog.close()">取消</button><button type="submit" class="button">保存调整</button></div>
+    </form>
+  </dialog>
 </template>
 
 <style scoped>
 .node-entry { width: 100%; text-align: left; cursor: pointer; }
 .node-entry:hover, .node-entry:focus-visible { border-color: #68caec; }
 .node-description { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
-.schedule-entry { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: .8rem 0; }
+.work-dialog { width:min(30rem, 90vw); color:#e4edfa; background:#182a45; border:1px solid #41618a; border-radius:10px; padding:1.25rem; }
+.work-dialog::backdrop { background:#081225aa; }
+.work-dialog .button-row { justify-content:flex-end; }
+.work-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: .8rem 0; }
 .business-track { padding-block: 8px; }
 .business-plan { position: relative; inset: auto; box-sizing: border-box; padding: 3px 0; }
 .business-plan .gantt-range-label { position: static; display: block; margin: 0 4px 3px; text-align: center; }
@@ -253,6 +281,6 @@ const calendarPlan = computed(() => {
 .business-plan .business-work { position: static; display: block; min-width: 0; height: auto; min-height: 20px; padding-inline: 3px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #f7ec5d; }
 .business-plan .business-work.procurement { background: #81dcf5; }
 .plan-actions { margin-block: 1rem 1.25rem; }
-.work-editor { margin: 1rem 0; }
+button.business-work { cursor:pointer; border:0; font:inherit; }
 .panel-head { flex-wrap: wrap; }
 </style>
