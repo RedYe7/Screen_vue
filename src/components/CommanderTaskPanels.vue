@@ -1,4 +1,5 @@
 <script setup>
+import { planningTitle } from "../data/planningTasks";
 import FlowPlanTemplate from "../components/FlowPlanTemplate.vue";
 import TaskNodeDialog from "./TaskNodeDialog.vue";
 import PlanningDateAxis from "./PlanningDateAxis.vue";
@@ -123,7 +124,7 @@ const days = computed(() => Array.from({ length: span.value }, (_, index) => {
 }));
 const planTitle = computed(() => {
   const taskName = displayedInfo.value.name || props.draft.name;
-  return taskName + " · " + (props.flowId === "fuel" ? "物料筹措计划" : "工作排期计划");
+  return taskName + " · " + planningTitle(props.flowId);
 });
 const calendarPlan = computed(() => {
   const entries = plan.value?.rows || (props.saved?.work ? [{ id: "record", date: props.saved.start, title: props.saved.work }] : []);
@@ -148,7 +149,7 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
 <template>
   <section class="panel fuel-role-summary">
     <div class="panel-head">
-      <div><h3>{{ flowId === "fuel" ? "物料需求与筹措" : flowId === "launch" ? "派工安排" : "工作排期" }}</h3><div class="muted">{{ descriptions[flowId] }}</div></div>
+      <div><h3>{{ planningTitle(flowId) }}</h3><div class="muted">{{ descriptions[flowId] }}</div></div>
       <span class="chip active">{{ currentUser.roleLabel }} / 业务组 {{ gas?.slice(-1) }}</span>
     </div>
     <template v-if="flowId === 'fuel'">

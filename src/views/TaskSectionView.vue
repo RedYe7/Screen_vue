@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from "vue";
-import { planningTasks, planningTitle, workflowCards } from "../data/planningTasks";
+import { planningTasks, workflowCards } from "../data/planningTasks";
 import { usePlatformState } from "../composables/usePlatformState";
 
 import TaskSectionForm from "../components/TaskSectionForm.vue";
@@ -22,7 +22,7 @@ const { currentUser, fuelPlanningPacket, genericPlanningPackets, showToast } = u
 const engineerOverview = computed(() => currentUser.value?.role === "engineer" && props.flowId !== "fuel");
 
 const commanderView = computed(() => currentUser.value?.role === "commander");
-const pageTitle = computed(() => planningTitle(section, currentUser.value?.role));
+const pageTitle = section.title;
 
 const archivedPlans = computed(() => {
   if (props.taskId !== "existing" || !commanderView.value) return [];

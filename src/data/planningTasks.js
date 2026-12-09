@@ -74,6 +74,6 @@ export const businessFlowTitles = Object.freeze({
   launch: "当日派工"
 });
 
-export function planningTitle(card, role) {
-  return role === "commander" ? businessFlowTitles[card.id] || card.title : card.title;
+export function planningTitle(flowId) {
+  return workflowCards.find(card => card.id === flowId)?.title || "";
 }

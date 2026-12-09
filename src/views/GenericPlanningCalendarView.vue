@@ -1,4 +1,5 @@
 ﻿<script setup>
+import { planningTitle } from "../data/planningTasks";
 import FlowPlanTemplate from "../components/FlowPlanTemplate.vue";
 import PlanningDateAxis from "../components/PlanningDateAxis.vue";
 import PlanningDateToolbar from "../components/PlanningDateToolbar.vue";
@@ -241,6 +242,7 @@ const isCommander = computed(() => currentUser.value?.role === "commander");
 const activeGasType = computed(() => currentUser.value?.gasType || "oxygen");
 const activeGasLabel = computed(() => gasLabelMap[activeGasType.value] || "氧气");
 const flowConfig = computed(() => flowConfigMap[props.flowId] || flowConfigMap.custom);
+const pageTitle = computed(() => isCommander.value ? planningTitle(props.flowId) : flowConfig.value.title);
 const flowPacket = computed(() => genericPlanningPackets.value?.[props.flowId] || { gasPackets: {} });
 const visibleGasPacket = computed(
   () =>
@@ -2330,7 +2332,7 @@ onBeforeUnmount(() => {
   <div class="fuel-page-stack">
     <div class="topbar">
       <div>
-        <h1>{{ flowConfig.title }}</h1>
+        <h1>{{ pageTitle }}</h1>
         <div class="muted">
           当前身份：{{ currentUser?.roleLabel || "未登录" }}
           <template v-if="!isEngineer"> / 气体类型：{{ activeGasLabel }}</template>
@@ -2343,7 +2345,7 @@ onBeforeUnmount(() => {
       <section class="panel">
         <div class="panel-head">
           <div>
-            <h3>{{ flowConfig.title }}总览</h3>
+            <h3>{{ pageTitle }}总览</h3>
             <div class="muted">{{ flowConfig.engineerHint }}</div>
           </div>
         </div>
@@ -2396,7 +2398,7 @@ onBeforeUnmount(() => {
       <section class="panel fuel-role-summary">
         <div class="panel-head">
           <div>
-            <h3>{{ flowConfig.title }}</h3>
+            <h3>{{ pageTitle }}</h3>
             <div class="muted">{{ flowConfig.description }}</div>
           </div>
           <span class="chip active">{{ currentUser?.roleLabel }} / {{ activeGasLabel }}</span>
@@ -2701,7 +2703,7 @@ onBeforeUnmount(() => {
         <h3>确认清空当前计划？</h3>
         <p class="muted">清空后会移除当前页面已生成的计划条和冲突记录，但会保留关键节点、历史库、规则库和当前输入条件。</p>
         <div class="notice-card">
-          <span>{{ activeGasLabel }}系统{{ flowConfig.title }}将被清空。</span>
+          <span>{{ activeGasLabel }}系统{{ pageTitle }}将被清空。</span>
           <span class="warning">不可撤销</span>
         </div>
         <div class="button-row" style="margin-top: 18px;">
