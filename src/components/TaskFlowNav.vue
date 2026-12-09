@@ -1,8 +1,6 @@
 <script setup>
-import { usePlatformState } from "../composables/usePlatformState";
-import { planningTitle, workflowCards } from "../data/planningTasks";
+import { workflowCards } from "../data/planningTasks";
 
-const { currentUser } = usePlatformState();
 defineProps({ task: { type: Object, required: true } });
 const paths = {
   fuel: "M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12Z M8 14a4 4 0 0 0 4 4",
@@ -21,7 +19,7 @@ const paths = {
         :to="{ name: 'task-section', params: { taskId: task.id, flowId: card.id } }">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="paths[card.id]" /></svg>
-        <span>{{ planningTitle(card, currentUser?.role) }}</span>
+        <span>{{ card.title }}</span>
         <svg class="flow-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
           stroke-width="1.5" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
       </RouterLink>
