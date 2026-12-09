@@ -45,11 +45,17 @@ const level = ref(2);
 const span = computed(() => ganttZoomLevels[level.value].days);
 const plan = computed(() => props.saved?.businessPlans?.[currentUser.value.gasType]);
 const templateGroups = computed(() => [{ gas: currentUser.value.gasType, names: (plan.value?.rows || []).map(row => row.title) }]);
-function saveTemplateNames(gasType, names) {
+function saveTemplateNames(gasType, items) {
   const saved = plan.value;
-  if (!props.readable || gasType !== currentUser.value.gasType || saved?.rows?.length !== names.length) return false;
+  if (!props.readable || gasType !== currentUser.value.gasType || !saved?.rows) return false;
   return props.updateRecord("businessPlan", {
-    ...saved, confirmed: false, rows: saved.rows.map((row, i) => ({ ...row, title: names[i] }))
+    ...saved, confirmed: false, rows: items.map(item => {
+      const row = item.source === null ? {
+        id: item.key, date: saved.rows.at(-1)?.date || initial, time: props.flowId === "launch" ? props.draft.time || "09:00" : "",
+        owner: "", priority: 2
+      } : saved.rows[item.source];
+      return { ...row, title: item.name.trim() };
+    })
   });
 }
 const dayRows = computed(() => (plan.value?.rows || []).map(row => ({

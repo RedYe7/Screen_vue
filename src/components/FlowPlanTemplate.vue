@@ -19,16 +19,38 @@ function calendarNames(packet) {
   if (props.flowId === "launch") return (packet.scheduleRows || []).map(row => row.title);
   return (packet.calendarPlans || []).flatMap(plan => plan.workDays?.length ? plan.workDays.map(day => day.actionLabel) : [plan.name]);
 }
-function renameCalendar(gas, names) {
+function updateCalendar(gas, items) {
   const packet = packetFor(gas);
   if (!packet) return false;
-  let i = 0;
+  const titles = new Map(items.map(item => [item.source, item.name.trim()]));
+  let expected;
   if (props.flowId === "launch") {
-    page.saveGenericFlowCalendar("launch", gas, { scheduleRows: packet.scheduleRows.map(row => ({ ...row, title: names[i++] })) });
+    const scheduleRows = items.map(item => item.source !== null
+      ? { ...packet.scheduleRows[item.source], title: item.name.trim() }
+      : { id: item.key, title: item.name.trim(), timeRange: "", post: "", action: "" });
+    expected = calendarNames({ scheduleRows });
+    page.saveGenericFlowCalendar("launch", gas, { scheduleRows });
   } else {
-    const calendarPlans = packet.calendarPlans.map(plan => plan.workDays?.length
-      ? { ...plan, workDays: plan.workDays.map(day => ({ ...day, actionLabel: names[i++] })) }
-      : { ...plan, name: names[i++] });
+    let index = 0;
+    const calendarPlans = packet.calendarPlans.flatMap((plan, planIndex) => {
+      const additions = items.filter(item => item.source === null && item.planIndex === planIndex);
+      if (!plan.workDays?.length) {
+        const source = index++;
+        const kept = titles.has(source) ? [{ ...plan, name: titles.get(source) }] : [];
+        return kept.concat(additions.map(item => ({
+          id: item.key, name: item.name.trim(), startDate: plan.endDate, endDate: plan.endDate
+        })));
+      }
+      const workDays = plan.workDays.flatMap(day => {
+        const source = index++;
+        return titles.has(source) ? [{ ...day, actionLabel: titles.get(source) }] : [];
+      });
+      for (const item of additions) {
+        workDays.push({ id: item.key, dateIso: plan.endDate, actionLabel: item.name.trim() });
+      }
+      return workDays.length ? [{ ...plan, workDays }] : [];
+    });
+    expected = calendarNames({ calendarPlans });
     if (props.flowId !== "fuel") page.saveGenericFlowCalendar(props.flowId, gas, { calendarPlans });
     else if (page.saveFuelGasCalendar) page.saveFuelGasCalendar(gas, { calendarPlans });
     else {
@@ -36,7 +58,7 @@ function renameCalendar(gas, names) {
       page.saveFuelPlanningPacket({ ...report, gasPackets: { ...report.gasPackets, [gas]: { ...packet, calendarPlans } } });
     }
   }
-  return JSON.stringify(calendarNames(packetFor(gas))) === JSON.stringify(names);
+  return JSON.stringify(calendarNames(packetFor(gas))) === JSON.stringify(expected);
 }
 const title = computed(() => workflowCards.find(card => card.id === props.flowId)?.title.replace(/规划$/, "计划"));
 const route = useRoute();
@@ -68,17 +90,20 @@ const groups = computed(() => {
   });
 });
 watch([taskKey, () => props.flowId], () => { editing.value = null; });
+function addItem() {
+  values.value.push({ key: crypto.randomUUID(), name: "", source: null, planIndex: 0 });
+}
 function edit(group) {
   snapshot.value = JSON.stringify(group.names);
-  values.value = [...group.names];
+  values.value = group.names.map((name, source) => ({ key: source, source, name }));
   editing.value = group.gas;
   error.value = "";
 }
 function save(group) {
-  const names = values.value.map(name => name.trim());
+  const names = values.value.map(item => item.name.trim());
   if (names.some(name => !name)) { error.value = "请填写每项工作的名称。"; return; }
   try {
-    if (snapshot.value !== JSON.stringify(group.names) || (group.calendar?.names?.length && !(props.saveNames || renameCalendar)(group.gas, names))) {
+    if (snapshot.value !== JSON.stringify(group.names) || (group.calendar?.names?.length && !(props.saveNames || updateCalendar)(group.gas, values.value))) {
       error.value = "计划已更新，请取消后重新编辑。";
       return;
     }
@@ -95,9 +120,14 @@ function save(group) {
     <div v-for="group in groups" :key="group.label">
       <h4 v-if="group.label">{{ group.label }}</h4>
       <form v-if="editing === group.gas" class="template-editor" @submit.prevent="save(group)">
-        <label v-for="(_, index) in values" :key="index">工作项 {{ index + 1 }}
-          <input v-model="values[index]" required>
-        </label>
+        <div v-for="(item, index) in values" :key="item.key" class="template-row">
+          <label>工作项 {{ index + 1 }}<input v-model="item.name" required></label>
+          <button type="button" class="ghost small" :aria-label="'删除第' + (index + 1) + '项'" @click="values.splice(index, 1)">删除</button>
+          <label v-if="item.source === null && !calendarGroups && packetFor(group.gas)?.calendarPlans?.length > 1">
+            所属计划<select v-model="item.planIndex"><option v-for="(plan, i) in packetFor(group.gas).calendarPlans" :key="plan.id" :value="i">{{ plan.name }}</option></select>
+          </label>
+        </div>
+        <button type="button" class="ghost small" @click="addItem">新增工作项</button>
         <div class="button-row"><button type="submit" class="button small">保存模板</button>
           <button type="button" class="ghost small" @click="editing = null">取消</button></div>
         <p v-if="error" role="alert">{{ error }}</p>
@@ -121,5 +151,7 @@ function save(group) {
 .flow-template h4 + ul { margin-left: 2.5rem; }
 .flow-template li { padding: .4rem .9rem; border-bottom: 1px solid #283c56; }
 .template-edit, .template-editor { margin: .6rem 1rem; }
+.template-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .5rem; align-items: center; margin-bottom: .5rem; }
+.template-row input { min-width: 0; }
 .template-editor label { display: grid; grid-template-columns: 6rem 1fr; align-items: center; margin-bottom: .4rem; }
 </style>
