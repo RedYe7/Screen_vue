@@ -1,6 +1,7 @@
-﻿<script setup>
+<script setup>
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import TemplateTreeEditor from "./TemplateTreeEditor.vue";
 import TemplateWorkChildren from "./TemplateWorkChildren.vue";
 import { workflowCards } from "../data/planningTasks";
 import { getWorkflowDefinition } from "../data/workflowConfigs";
@@ -90,24 +91,25 @@ const groups = computed(() => {
     const stored = (Array.isArray(saved) ? saved : []).map(item => typeof item === "string"
       ? { name: item, children: [] } : item);
     const names = calendar?.names?.length ? calendar.names : Array.isArray(saved) ? stored.map(item => item.name) : defaults;
-    const remaining = [...stored];
-    const roots = names.map(name => {
-      const index = remaining.findIndex(item => item.name === name);
-      return index < 0 ? { name, children: [] } : remaining.splice(index, 1)[0];
-    });
+    const pending = names.map((name, source) => ({ name, source, children: [] }));
+    const roots = [];
+    for (const item of stored) {
+      const match = pending.findIndex(row => row.name === item.name);
+      if (match >= 0) roots.push({ ...pending.splice(match, 1)[0], children: item.children || [] });
+    }
+    roots.push(...pending);
     return { gas: key, label: all ? labels[key] : "", names, roots, calendar };
   });
 });
 watch([taskKey, () => props.flowId], () => { editing.value = null; });
-const newNodeId = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
-function addItem() {
-  values.value.push({ key: newNodeId(), name: "", children: [], source: null, planIndex: 0 });
-}
 function edit(group) {
   snapshot.value = JSON.stringify(group.names);
-  values.value = group.roots.map((root, source) => ({ key: source, source, name: root.name, children: JSON.parse(JSON.stringify(root.children || [])) }));
+  values.value = group.roots.map(root => ({ key: crypto.getRandomValues(new Uint32Array(4)).join("-"), source: root.source, name: root.name, children: JSON.parse(JSON.stringify(root.children || [])) }));
   editing.value = group.gas;
   error.value = "";
+}
+function storedChildren(children) {
+  return children.map(node => ({ id: node.id ?? node.key, name: node.name.trim(), children: storedChildren(node.children) }));
 }
 function save(group) {
   const names = values.value.map(item => item.name.trim());
@@ -117,7 +119,7 @@ function save(group) {
       error.value = "计划已更新，请取消后重新编辑。";
       return;
     }
-    localStorage.setItem(storageKey(group.gas), JSON.stringify(values.value.map((item, index) => ({ name: names[index], children: item.children }))));
+    localStorage.setItem(storageKey(group.gas), JSON.stringify(values.value.map((item, index) => ({ name: names[index], children: storedChildren(item.children) }))));
     revision.value++;
     editing.value = null;
   } catch { error.value = "保存失败，请检查浏览器存储空间。"; }
@@ -129,30 +131,14 @@ function save(group) {
     <h3><button v-if="navigable" type="button" @click="$emit('open')">{{ title }}</button><span v-else>{{ title }}</span></h3>
     <div v-for="group in groups" :key="group.label">
       <h4 v-if="group.label">{{ group.label }}</h4>
-      <form v-if="editing === group.gas" class="template-editor" @submit.prevent="save(group)">
-        <div v-for="(item, index) in values" :key="item.key" class="template-row">
-          <label>工作项 {{ index + 1 }}<input v-model="item.name" required></label>
-          <button type="button" class="ghost small" @click="item.children.push({ id: newNodeId(), name: '', children: [] })">新增子项</button>
-          <button type="button" class="ghost small" :aria-label="'删除第' + (index + 1) + '项'" @click="values.splice(index, 1)">删除</button>
-          <label v-if="item.source === null && !calendarGroups && packetFor(group.gas)?.calendarPlans?.length > 1">
-            所属计划<select v-model="item.planIndex"><option v-for="(plan, i) in packetFor(group.gas).calendarPlans" :key="plan.id" :value="i">{{ plan.name }}</option></select>
-          </label>
-          <TemplateWorkChildren class="subtree" :nodes="item.children" :depth="2" editing />
-        </div>
-        <div class="template-actions">
-          <button type="button" class="ghost small" @click="addItem">新增工作项</button>
-          <div class="template-actions-end">
-            <button type="button" class="ghost small" @click="editing = null">取消</button>
-            <button type="submit" class="button small">保存模板</button>
-          </div>
-        </div>
-        <p v-if="error" role="alert">{{ error }}</p>
-      </form>
+      <TemplateTreeEditor v-if="editing === group.gas" :nodes="values" :error="error"
+        :plans="calendarGroups ? [] : packetFor(group.gas)?.calendarPlans"
+        @save="save(group)" @cancel="editing = null" />
       <template v-else>
         <ul><li v-for="(root, index) in group.roots" :key="index">{{ root.name }}
           <TemplateWorkChildren :nodes="root.children" :depth="2" />
         </li></ul>
-        <button v-if="!navigable && currentUser?.role !== 'operator'" type="button" class="ghost small template-edit" @click="edit(group)">编辑模板</button>
+        <button v-if="!navigable && currentUser?.role !== 'operator'" type="button" class="ghost small template-edit" :disabled="editing !== null" @click="edit(group)">编辑模板</button>
       </template>
     </div>
   </section>
@@ -168,11 +154,4 @@ function save(group) {
 .flow-template ul { margin: 0 0 0 1.5rem; list-style: none; padding: 0; border-left: 1px solid #37516e; }
 .flow-template h4 + ul { margin-left: 2.5rem; }
 .flow-template li { padding: .4rem .9rem; border-bottom: 1px solid #283c56; }
-.template-edit, .template-editor { margin: .6rem 1rem; }
-.template-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: .5rem; align-items: center; margin-bottom: .5rem; }
-.subtree { grid-column: 1 / -1; }
-.template-row input { min-width: 0; }
-.template-editor label { display: grid; grid-template-columns: 6rem 1fr; align-items: center; margin-bottom: .4rem; }
-.template-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid #314766; }
-.template-actions-end { display: flex; gap: .6rem; margin-inline-start: auto; }
-</style>
+.template-edit { margin: .6rem 1rem; }</style>
