@@ -1,13 +1,51 @@
-<script setup>
-import { computed } from "vue";
+﻿<script setup>
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { workflowCards } from "../data/planningTasks";
 import { getWorkflowDefinition } from "../data/workflowConfigs";
-import { usePlatformState } from "../composables/usePlatformState";
+import { usePlanningPageState } from "../composables/usePlanningPageState";
 
-const props = defineProps({ flowId: { type: String, required: true }, navigable: Boolean });
+const props = defineProps({ flowId: { type: String, required: true }, navigable: Boolean, taskId: String, calendarGroups: Array, saveNames: Function });
 defineEmits(["open"]);
-const { currentUser } = usePlatformState();
+const page = usePlanningPageState();
+const { currentUser } = page;
+const snapshot = ref("");
+function packetFor(gas) {
+  const source = props.flowId === "fuel" ? page.fuelPlanningPacket.value : page.genericPlanningPackets.value[props.flowId];
+  return source?.gasPackets?.[gas];
+}
+function calendarNames(packet) {
+  if (!packet) return [];
+  if (props.flowId === "launch") return (packet.scheduleRows || []).map(row => row.title);
+  return (packet.calendarPlans || []).flatMap(plan => plan.workDays?.length ? plan.workDays.map(day => day.actionLabel) : [plan.name]);
+}
+function renameCalendar(gas, names) {
+  const packet = packetFor(gas);
+  if (!packet) return false;
+  let i = 0;
+  if (props.flowId === "launch") {
+    page.saveGenericFlowCalendar("launch", gas, { scheduleRows: packet.scheduleRows.map(row => ({ ...row, title: names[i++] })) });
+  } else {
+    const calendarPlans = packet.calendarPlans.map(plan => plan.workDays?.length
+      ? { ...plan, workDays: plan.workDays.map(day => ({ ...day, actionLabel: names[i++] })) }
+      : { ...plan, name: names[i++] });
+    if (props.flowId !== "fuel") page.saveGenericFlowCalendar(props.flowId, gas, { calendarPlans });
+    else if (page.saveFuelGasCalendar) page.saveFuelGasCalendar(gas, { calendarPlans });
+    else {
+      const report = page.fuelPlanningPacket.value;
+      page.saveFuelPlanningPacket({ ...report, gasPackets: { ...report.gasPackets, [gas]: { ...packet, calendarPlans } } });
+    }
+  }
+  return JSON.stringify(calendarNames(packetFor(gas))) === JSON.stringify(names);
+}
 const title = computed(() => workflowCards.find(card => card.id === props.flowId)?.title.replace(/规划$/, "计划"));
+const route = useRoute();
+const editing = ref(null);
+const values = ref([]);
+const error = ref("");
+const revision = ref(0);
+const taskKey = computed(() => props.taskId || route.params.taskId || "existing");
+const storageKey = gas => `screen-vue-template-names:${taskKey.value}:${props.flowId}:${gas}`;
 const checklist = {
   fuel: {
     oxygen: ["DG XY", "JZ设定", "系统状态初始化", "容器JZ", "容器自动补J", "容器内容回收"],
@@ -16,15 +54,39 @@ const checklist = {
   mission: { oxygen: ["fm状态调整", "DG XY", "JZ设定"] }
 };
 const groups = computed(() => {
+  revision.value;
   const specific = checklist[props.flowId];
   const gas = currentUser.value?.gasType;
   const all = currentUser.value?.role === "engineer";
-  if (specific && (all || specific[gas])) {
-    return Object.entries(specific).filter(([key]) => all || key === gas)
-      .map(([key, names]) => ({ label: all ? { oxygen: "介质A", hydrogen: "介质B" }[key] : "", names }));
-  }
-  return [{ label: "", names: getWorkflowDefinition(props.flowId)?.timeline.map(row => row.title) || [] }];
+  const labels = { oxygen: "介质A", hydrogen: "介质B", nitrogen: "介质C", helium: "介质D" };
+  return (all ? Object.keys(labels) : [gas || "oxygen"]).map(key => {
+    const calendar = props.calendarGroups ? props.calendarGroups.find(group => group.gas === key) : { names: calendarNames(packetFor(key)) };
+    const defaults = specific?.[key] || getWorkflowDefinition(props.flowId)?.timeline.map(row => row.title) || [];
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(storageKey(key))); } catch { saved = null; }
+    return { gas: key, label: all ? labels[key] : "", names: calendar?.names?.length ? calendar.names : Array.isArray(saved) ? saved : defaults, calendar };
+  });
 });
+watch([taskKey, () => props.flowId], () => { editing.value = null; });
+function edit(group) {
+  snapshot.value = JSON.stringify(group.names);
+  values.value = [...group.names];
+  editing.value = group.gas;
+  error.value = "";
+}
+function save(group) {
+  const names = values.value.map(name => name.trim());
+  if (names.some(name => !name)) { error.value = "请填写每项工作的名称。"; return; }
+  try {
+    if (snapshot.value !== JSON.stringify(group.names) || (group.calendar?.names?.length && !(props.saveNames || renameCalendar)(group.gas, names))) {
+      error.value = "计划已更新，请取消后重新编辑。";
+      return;
+    }
+    localStorage.setItem(storageKey(group.gas), JSON.stringify(names));
+    revision.value++;
+    editing.value = null;
+  } catch { error.value = "保存失败，请检查浏览器存储空间。"; }
+}
 </script>
 
 <template>
@@ -32,7 +94,18 @@ const groups = computed(() => {
     <h3><button v-if="navigable" type="button" @click="$emit('open')">{{ title }}</button><span v-else>{{ title }}</span></h3>
     <div v-for="group in groups" :key="group.label">
       <h4 v-if="group.label">{{ group.label }}</h4>
-      <ul><li v-for="name in group.names" :key="name">{{ name }}</li></ul>
+      <form v-if="editing === group.gas" class="template-editor" @submit.prevent="save(group)">
+        <label v-for="(_, index) in values" :key="index">工作项 {{ index + 1 }}
+          <input v-model="values[index]" required>
+        </label>
+        <div class="button-row"><button type="submit" class="button small">保存模板</button>
+          <button type="button" class="ghost small" @click="editing = null">取消</button></div>
+        <p v-if="error" role="alert">{{ error }}</p>
+      </form>
+      <template v-else>
+        <ul><li v-for="(name, index) in group.names" :key="index">{{ name }}</li></ul>
+        <button v-if="!navigable && currentUser?.role !== 'operator'" type="button" class="ghost small template-edit" @click="edit(group)">编辑模板</button>
+      </template>
     </div>
   </section>
 </template>
@@ -47,4 +120,6 @@ const groups = computed(() => {
 .flow-template ul { margin: 0 0 0 1.5rem; list-style: none; padding: 0; border-left: 1px solid #37516e; }
 .flow-template h4 + ul { margin-left: 2.5rem; }
 .flow-template li { padding: .4rem .9rem; border-bottom: 1px solid #283c56; }
+.template-edit, .template-editor { margin: .6rem 1rem; }
+.template-editor label { display: grid; grid-template-columns: 6rem 1fr; align-items: center; margin-bottom: .4rem; }
 </style>

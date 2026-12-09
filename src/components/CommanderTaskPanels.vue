@@ -44,6 +44,14 @@ const center = ref(initial);
 const level = ref(2);
 const span = computed(() => ganttZoomLevels[level.value].days);
 const plan = computed(() => props.saved?.businessPlans?.[currentUser.value.gasType]);
+const templateGroups = computed(() => [{ gas: currentUser.value.gasType, names: (plan.value?.rows || []).map(row => row.title) }]);
+function saveTemplateNames(gasType, names) {
+  const saved = plan.value;
+  if (!props.readable || gasType !== currentUser.value.gasType || saved?.rows?.length !== names.length) return false;
+  return props.updateRecord("businessPlan", {
+    ...saved, confirmed: false, rows: saved.rows.map((row, i) => ({ ...row, title: names[i] }))
+  });
+}
 const dayRows = computed(() => (plan.value?.rows || []).map(row => ({
   id: row.id, timeRange: row.time, title: row.title, post: row.owner || "待分配",
   action: plan.value.confirmed ? "已确认" : "草稿"
@@ -170,7 +178,7 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
       <span class="chip">计划状态：{{ plan?.confirmed ? "已确认" : rows.length ? "草稿" : "未生成" }}</span>
     </div>
     <p v-if="message" role="alert">{{ message }}</p>
-    <FlowPlanTemplate :flow-id="flowId" />
+    <FlowPlanTemplate :flow-id="flowId" :calendar-groups="templateGroups" :save-names="saveTemplateNames" />
     <details class="work-editor">
       <summary>排程与工作记录</summary>
     <details v-if="rows.length" class="work-editor">

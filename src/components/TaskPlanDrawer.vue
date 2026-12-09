@@ -49,7 +49,7 @@ const sections = computed(() => {
       <div class="plan-list-scroll">
         <div class="list-heading">名称</div>
         <section v-for="section in sections" :key="section.card.id" class="plan-section">
-          <FlowPlanTemplate :flow-id="section.card.id" navigable @open="$emit('open-flow', section.card)" />
+          <FlowPlanTemplate :flow-id="section.card.id" :task-id="task.id" :calendar-groups="section.groups" navigable @open="$emit('open-flow', section.card)" />
           <details v-if="section.groups.length">
             <summary>已保存的工作项</summary>
           <div v-for="group in section.groups" :key="group.gas" class="item-group">
