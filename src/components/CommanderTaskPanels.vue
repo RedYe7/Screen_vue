@@ -263,7 +263,7 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
 .work-stack { display: grid; align-content: start; gap: 2px; min-width: 0; }
 .business-plan .business-work { position: static; display: block; min-width: 0; height: auto; min-height: 20px; padding-inline: 3px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #f7ec5d; }
 .business-plan .business-work.procurement { background: #81dcf5; }
-.plan-actions { margin-top: 1rem; }
+.plan-actions { margin-block: 1rem 1.25rem; }
 .work-editor { margin: 1rem 0; }
 .panel-head { flex-wrap: wrap; }
 </style>

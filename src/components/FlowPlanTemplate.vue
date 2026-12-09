@@ -127,9 +127,13 @@ function save(group) {
             所属计划<select v-model="item.planIndex"><option v-for="(plan, i) in packetFor(group.gas).calendarPlans" :key="plan.id" :value="i">{{ plan.name }}</option></select>
           </label>
         </div>
-        <button type="button" class="ghost small" @click="addItem">新增工作项</button>
-        <div class="button-row"><button type="submit" class="button small">保存模板</button>
-          <button type="button" class="ghost small" @click="editing = null">取消</button></div>
+        <div class="template-actions">
+          <button type="button" class="ghost small" @click="addItem">新增工作项</button>
+          <div class="template-actions-end">
+            <button type="button" class="ghost small" @click="editing = null">取消</button>
+            <button type="submit" class="button small">保存模板</button>
+          </div>
+        </div>
         <p v-if="error" role="alert">{{ error }}</p>
       </form>
       <template v-else>
@@ -154,4 +158,6 @@ function save(group) {
 .template-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .5rem; align-items: center; margin-bottom: .5rem; }
 .template-row input { min-width: 0; }
 .template-editor label { display: grid; grid-template-columns: 6rem 1fr; align-items: center; margin-bottom: .4rem; }
+.template-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid #314766; }
+.template-actions-end { display: flex; gap: .6rem; margin-inline-start: auto; }
 </style>
