@@ -1,6 +1,7 @@
 ﻿<script setup>
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import TemplateWorkChildren from "./TemplateWorkChildren.vue";
 import { workflowCards } from "../data/planningTasks";
 import { getWorkflowDefinition } from "../data/workflowConfigs";
 import { usePlanningPageState } from "../composables/usePlanningPageState";
@@ -86,16 +87,25 @@ const groups = computed(() => {
     const defaults = specific?.[key] || getWorkflowDefinition(props.flowId)?.timeline.map(row => row.title) || [];
     let saved;
     try { saved = JSON.parse(localStorage.getItem(storageKey(key))); } catch { saved = null; }
-    return { gas: key, label: all ? labels[key] : "", names: calendar?.names?.length ? calendar.names : Array.isArray(saved) ? saved : defaults, calendar };
+    const stored = (Array.isArray(saved) ? saved : []).map(item => typeof item === "string"
+      ? { name: item, children: [] } : item);
+    const names = calendar?.names?.length ? calendar.names : Array.isArray(saved) ? stored.map(item => item.name) : defaults;
+    const remaining = [...stored];
+    const roots = names.map(name => {
+      const index = remaining.findIndex(item => item.name === name);
+      return index < 0 ? { name, children: [] } : remaining.splice(index, 1)[0];
+    });
+    return { gas: key, label: all ? labels[key] : "", names, roots, calendar };
   });
 });
 watch([taskKey, () => props.flowId], () => { editing.value = null; });
+const newNodeId = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
 function addItem() {
-  values.value.push({ key: crypto.randomUUID(), name: "", source: null, planIndex: 0 });
+  values.value.push({ key: newNodeId(), name: "", children: [], source: null, planIndex: 0 });
 }
 function edit(group) {
   snapshot.value = JSON.stringify(group.names);
-  values.value = group.names.map((name, source) => ({ key: source, source, name }));
+  values.value = group.roots.map((root, source) => ({ key: source, source, name: root.name, children: JSON.parse(JSON.stringify(root.children || [])) }));
   editing.value = group.gas;
   error.value = "";
 }
@@ -107,7 +117,7 @@ function save(group) {
       error.value = "计划已更新，请取消后重新编辑。";
       return;
     }
-    localStorage.setItem(storageKey(group.gas), JSON.stringify(names));
+    localStorage.setItem(storageKey(group.gas), JSON.stringify(values.value.map((item, index) => ({ name: names[index], children: item.children }))));
     revision.value++;
     editing.value = null;
   } catch { error.value = "保存失败，请检查浏览器存储空间。"; }
@@ -122,10 +132,12 @@ function save(group) {
       <form v-if="editing === group.gas" class="template-editor" @submit.prevent="save(group)">
         <div v-for="(item, index) in values" :key="item.key" class="template-row">
           <label>工作项 {{ index + 1 }}<input v-model="item.name" required></label>
+          <button type="button" class="ghost small" @click="item.children.push({ id: newNodeId(), name: '', children: [] })">新增子项</button>
           <button type="button" class="ghost small" :aria-label="'删除第' + (index + 1) + '项'" @click="values.splice(index, 1)">删除</button>
           <label v-if="item.source === null && !calendarGroups && packetFor(group.gas)?.calendarPlans?.length > 1">
             所属计划<select v-model="item.planIndex"><option v-for="(plan, i) in packetFor(group.gas).calendarPlans" :key="plan.id" :value="i">{{ plan.name }}</option></select>
           </label>
+          <TemplateWorkChildren class="subtree" :nodes="item.children" :depth="2" editing />
         </div>
         <div class="template-actions">
           <button type="button" class="ghost small" @click="addItem">新增工作项</button>
@@ -137,7 +149,9 @@ function save(group) {
         <p v-if="error" role="alert">{{ error }}</p>
       </form>
       <template v-else>
-        <ul><li v-for="(name, index) in group.names" :key="index">{{ name }}</li></ul>
+        <ul><li v-for="(root, index) in group.roots" :key="index">{{ root.name }}
+          <TemplateWorkChildren :nodes="root.children" :depth="2" />
+        </li></ul>
         <button v-if="!navigable && currentUser?.role !== 'operator'" type="button" class="ghost small template-edit" @click="edit(group)">编辑模板</button>
       </template>
     </div>
@@ -155,7 +169,8 @@ function save(group) {
 .flow-template h4 + ul { margin-left: 2.5rem; }
 .flow-template li { padding: .4rem .9rem; border-bottom: 1px solid #283c56; }
 .template-edit, .template-editor { margin: .6rem 1rem; }
-.template-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .5rem; align-items: center; margin-bottom: .5rem; }
+.template-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: .5rem; align-items: center; margin-bottom: .5rem; }
+.subtree { grid-column: 1 / -1; }
 .template-row input { min-width: 0; }
 .template-editor label { display: grid; grid-template-columns: 6rem 1fr; align-items: center; margin-bottom: .4rem; }
 .template-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid #314766; }

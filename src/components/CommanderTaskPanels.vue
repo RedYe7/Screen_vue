@@ -143,7 +143,7 @@ const calendarPlan = computed(() => {
     columns: columns.map(day => ({ date: day.dateIso, work: byDate.get(day.dateIso) || [] }))
   };
 });
-const fields = [["任务名称","name"],["任务代号","code"],["任务类型","type"],["任务开始时间","start"],["任务结束时间","end"]];
+
 </script>
 
 <template>
@@ -154,9 +154,6 @@ const fields = [["任务名称","name"],["任务代号","code"],["任务类型",
     </div>
     <template v-if="flowId === 'fuel'">
       <div v-if="receipt" class="notice-card" role="status">{{ receipt.received ? "已收到系统工程师下发的任务信息" : "等待系统工程师向当前业务组下发任务信息" }}</div>
-      <div class="fuel-task-meta-grid">
-        <div v-for="[label,key] in fields" :key="key" class="summary-line"><span>{{ label }}</span><strong>{{ displayedInfo[key] || "—" }}</strong></div>
-      </div>
       <table v-table-layout class="fuel-report-table">
         <caption v-if="receipt">系统工程师下发报表</caption>
         <thead><tr><th v-for="label in ['物料类别','业务场景','需求量','生产量',receipt ? '保障量' : '储备量','库存量']" :key="label">{{ label }}</th></tr></thead>

@@ -42,7 +42,16 @@ function finishCreatingTask(task) {
   selectTask(task);
   showToast("任务已加入列表");
 }
-const { currentUser, fuelPlanningToday, globalKeyNodes, saveGlobalKeyNode, removeGlobalKeyNode, showToast } = usePlatformState();
+const { currentUser, fuelPlanningPacket, fuelPlanningToday, globalKeyNodes, saveGlobalKeyNode, removeGlobalKeyNode, showToast } = usePlatformState();
+
+const taskRows = computed(() => planningTasks.value.map(task => {
+  const packet = task.id === "existing" ? fuelPlanningPacket.value
+    : JSON.parse(localStorage.getItem(`screen-vue-task-report:${task.id}`) || "null");
+  const info = packet?.taskInfo || {};
+  return { ...task, displayCode: info.taskCode || task.code, displayName: info.taskName || task.name,
+    displayType: info.taskType || task.type || "—", start: info.startDate || task.startDate || "—",
+    end: info.endDate || task.endDate || "—" };
+}));
 
 const engineer = computed(() => currentUser.value?.role === "engineer");
 const selectedTask = computed(() => planningTasks.value.find(task => task.id === expandedTask.value));
@@ -273,15 +282,17 @@ function describeNodeScope(node) {
           @cancel="creatingTask = false" @created="finishCreatingTask" />
       </component>
       <div :class="{ 'task-split': engineer && selectedTask && !editingTask, 'task-plan-split': editingTask }">
+      <div class="task-table-scroll">
       <table v-table-layout class="task-table" aria-label="任务列表">
-        <colgroup><col class="code-column"><col><col class="action-column"></colgroup>
+        <colgroup><col class="code-column"><col><col><col><col><col class="action-column"></colgroup>
         <thead>
-          <tr><th scope="col">任务编号</th><th scope="col">任务名称</th><th scope="col">操作</th></tr>
+          <tr><th scope="col">任务编号</th><th scope="col">任务名称</th><th scope="col">任务类型</th><th scope="col">任务开始时间</th><th scope="col">任务结束时间</th><th scope="col">操作</th></tr>
         </thead>
-        <tbody v-for="task in planningTasks" :key="task.id">
+        <tbody v-for="task in taskRows" :key="task.id">
           <tr class="task-summary" :class="{ selected: expandedTask === task.id }" @click="selectTask(task)">
-            <td>{{ task.code }}</td>
-            <th scope="row">{{ task.name }}</th>
+            <td>{{ task.displayCode }}</td>
+            <th scope="row">{{ task.displayName }}</th>
+            <td>{{ task.displayType }}</td><td>{{ task.start }}</td><td>{{ task.end }}</td>
             <td>
               <div class="task-row-actions">
                 <button type="button" class="ghost small" :id="`edit-plan-${task.id}`" :aria-expanded="editingTask?.id === task.id"
@@ -294,12 +305,13 @@ function describeNodeScope(node) {
             </td>
           </tr>
           <tr v-if="!engineer && expandedTask === task.id">
-            <td colspan="3">
+            <td colspan="6">
               <TaskFlowNav :task="task" />
             </td>
           </tr>
         </tbody>
       </table>
+      </div>
         <TaskPlanDrawer v-if="editingTask" id="task-plan-list" :key="editingTask.id" :task="editingTask"
           @close="closePlanList" @open-flow="card => openFlow(editingTask, card)" />
         <aside v-else-if="engineer && selectedTask" class="task-side" :aria-label="selectedTask.name + '专项流程'">
@@ -490,7 +502,9 @@ function describeNodeScope(node) {
   table-layout: fixed;
   border-collapse: collapse;
 }
-.task-table .code-column { width: 26%; }
+.task-table-scroll { min-width: 0; overflow-x: auto; }
+#app .task-table-scroll .task-table { min-width: 56rem; }
+.task-table .code-column { width: 18%; }
 #app .task-table .action-column { width: 11rem; }
 .task-row-actions { display: flex; justify-content: flex-end; align-items: center; gap: .4rem; }
 #app .task-row-actions > .ghost { min-width: 0; width: auto; flex: 0 0 auto; white-space: nowrap; }
